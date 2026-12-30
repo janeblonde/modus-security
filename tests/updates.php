@@ -34,6 +34,22 @@ $ok('hourly task checks themes', get_site_transient('update_themes')->last_check
 $ok('hourly task checks WordPress', get_site_transient('update_core')->last_checked > time() - 60);
 $ok('hourly task installs nothing', $installs === 0);
 $ok('WordPress can still install automatically', has_action('wp_maybe_auto_update', 'wp_maybe_auto_update') !== false);
+
+// Both tasks due at once, as happens on quiet sites: WordPress must still install.
+wp_clear_scheduled_hook('wp_version_check');
+wp_schedule_event(time() - 5, 'twicedaily', 'wp_version_check');
+$core               = get_site_transient('update_core');
+$core->last_checked = time() - 600;
+set_site_transient('update_core', $core);
+remove_action('wp_maybe_auto_update', 'wp_maybe_auto_update'); // Count the attempt without really updating.
+$attempts = 0;
+add_action('wp_maybe_auto_update', function () use (&$attempts) {
+    $attempts++;
+});
+do_action(Update_Checker::CRON_HOOK);
+$ok('hourly task leaves a due WordPress run alone', $attempts === 0 && get_site_transient('update_core')->last_checked < time() - 500);
+do_action('wp_version_check');
+$ok('WordPress still starts automatic updates', $attempts === 1, $attempts);
 remove_filter('wp_doing_cron', '__return_true');
 
 // Pretend GitHub has something newer.

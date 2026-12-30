@@ -36,7 +36,12 @@ class Update_Checker {
         // WordPress's own twice-daily run, so this changes only what is known.
         $installs = remove_action('wp_maybe_auto_update', 'wp_maybe_auto_update');
 
-        wp_version_check();
+        // That run skips its installs if WordPress was checked in the last minute,
+        // so when it is about to happen, let it do the check itself.
+        $own_run = wp_next_scheduled('wp_version_check');
+        if (!$own_run || $own_run > time() + 2 * MINUTE_IN_SECONDS) {
+            wp_version_check();
+        }
         wp_update_plugins();
         wp_update_themes();
 
