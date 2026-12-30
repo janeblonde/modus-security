@@ -88,6 +88,9 @@ $version = get_bloginfo('version');
 $ok('version hidden', $on('version') === true && strpos(wp_remote_retrieve_body($get('/')), "ver=$version") === false && strpos(wp_remote_retrieve_body($get('/feed/')), "v=$version") === false);
 $ok('editor on', $on('file_editor') === true);
 
+// Sucuri leaves blank lines behind when it reverts, so start from a known file.
+file_put_contents("$uploads/.htaccess", $original);
+
 // A server that ignores or rejects the rules (set up by the workflow).
 foreach (array('ignores' => 'AllowOverride None', 'rejects' => 'AllowOverride FileInfo') as $kind => $directive) {
     file_put_contents('/tmp/override.conf', $directive);
