@@ -1,0 +1,27 @@
+# Changelog
+
+## 1.0.0
+
+First release. Combines "Simple 2FA with Google Authenticator" 1.6.1 and "Block access to REST API" 1.0.
+
+New:
+
+- Settings page to switch each feature on or off and change the login address.
+- Option to block only the REST API user list.
+- Updates through the WordPress Plugins screen.
+- "Use a different account" link on the 2FA step.
+- `MODUS_SECURITY_DISABLE` recovery switch.
+
+Improved over the older plugins:
+
+- The lockout treats a username and its email address as the same account, and lasts exactly as long as stated.
+- The private login address is linked from fewer public pages.
+- The setup QR code stays the same after a mistyped code.
+- Public forms that post to `admin-post.php` work for visitors.
+- Works with plain permalinks and with WordPress in its own folder.
+
+Changed:
+
+- The QR code script is bundled instead of loaded from a third-party server.
+- New 2FA secrets are 160 bits instead of 80.
+- The plugin version is no longer shown on the login page.

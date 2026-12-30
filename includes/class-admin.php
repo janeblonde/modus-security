@@ -1,0 +1,214 @@
+<?php
+namespace ModusSecurity;
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+/** Settings page, security log page and the 2FA reset on user profiles. */
+class Admin {
+
+    public static function init() {
+        add_action('admin_menu', array(__CLASS__, 'menu'));
+        add_action('admin_init', array(__CLASS__, 'register_settings'));
+        add_action('admin_notices', array(__CLASS__, 'notices'));
+        add_filter('plugin_action_links_' . plugin_basename(MODUS_SECURITY_FILE), array(__CLASS__, 'action_links'));
+        add_filter('admin_footer_text', array(__CLASS__, 'footer'));
+
+        add_action('show_user_profile', array(__CLASS__, 'profile_fields'));
+        add_action('edit_user_profile', array(__CLASS__, 'profile_fields'));
+        add_action('personal_options_update', array(__CLASS__, 'save_profile'));
+        add_action('edit_user_profile_update', array(__CLASS__, 'save_profile'));
+    }
+
+    public static function menu() {
+        add_options_page(__('Modus Security', 'modus-security'), __('Modus Security', 'modus-security'), 'manage_options', 'modus-security', array(__CLASS__, 'settings_page'));
+        add_management_page(__('Security Log', 'modus-security'), __('Security Log', 'modus-security'), 'manage_options', 'modus-security-log', array(__CLASS__, 'log_page'));
+    }
+
+    public static function register_settings() {
+        register_setting('modus_security', Settings::OPTION, array('sanitize_callback' => array(Settings::class, 'sanitize')));
+    }
+
+    public static function action_links($links) {
+        array_unshift($links, '<a href="' . esc_url(admin_url('options-general.php?page=modus-security')) . '">' . esc_html__('Settings', 'modus-security') . '</a>');
+        return $links;
+    }
+
+    /** The running version, which confirms a deploy is live behind opcache. */
+    public static function footer($text) {
+        return $text . ' <span style="opacity:.6;">| Modus Security v' . esc_html(MODUS_SECURITY_VERSION) . '</span>';
+    }
+
+    public static function notices() {
+        if (!current_user_can('activate_plugins')) {
+            return;
+        }
+        if (Migration::legacy_login_active()) {
+            echo '<div class="notice notice-warning"><p>' . esc_html__('Modus Security: the older Simple 2FA plugin is still active, so it is handling logins. Deactivate it to let Modus Security take over.', 'modus-security') . '</p></div>';
+        } elseif (get_option(Migration::NOTICE_OPTION)) {
+            delete_option(Migration::NOTICE_OPTION);
+            echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Modus Security has replaced and deactivated the older Modus plugins. Existing 2FA setups still work, and the old plugins can now be deleted.', 'modus-security') . '</p></div>';
+        }
+        if (Settings::get('login_url_enabled') && !Login_Url::available()) {
+            echo '<div class="notice notice-warning"><p>' . esc_html__('Modus Security: the private login address needs permalinks. Choose any option other than Plain under Settings, Permalinks. Until then, wp-login.php stays available.', 'modus-security') . '</p></div>';
+        }
+        if (defined('MODUS_SECURITY_DISABLE') && MODUS_SECURITY_DISABLE) {
+            echo '<div class="notice notice-error"><p>' . esc_html__('Modus Security is switched off by MODUS_SECURITY_DISABLE in wp-config.php.', 'modus-security') . '</p></div>';
+        }
+    }
+
+    private static function checkbox($key, $label) {
+        printf(
+            '<label><input type="checkbox" name="%s[%s]" value="1" %s /> %s</label>',
+            esc_attr(Settings::OPTION),
+            esc_attr($key),
+            checked((bool) Settings::get($key), true, false),
+            esc_html($label)
+        );
+    }
+
+    public static function settings_page() {
+        $slug = Settings::get('login_slug');
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('Modus Security', 'modus-security'); ?></h1>
+            <form method="post" action="options.php">
+                <?php settings_fields('modus_security'); ?>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Two-factor login', 'modus-security'); ?></th>
+                        <td><?php self::checkbox('two_factor_enabled', __('Require an authenticator app code from every user', 'modus-security')); ?></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Login lockout', 'modus-security'); ?></th>
+                        <td><?php self::checkbox('lockout_enabled', __('Block repeated failed logins (by default 3 in 20 minutes, blocked for 20 minutes)', 'modus-security')); ?></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Private login address', 'modus-security'); ?></th>
+                        <td>
+                            <?php self::checkbox('login_url_enabled', __('Hide wp-login.php and use this address instead:', 'modus-security')); ?>
+                            <p>
+                                <code><?php echo esc_html(home_url('/')); ?></code>
+                                <input type="text" name="<?php echo esc_attr(Settings::OPTION); ?>[login_slug]" value="<?php echo esc_attr($slug); ?>" aria-label="<?php esc_attr_e('Login address', 'modus-security'); ?>" />
+                            </p>
+                            <?php if (Login_Url::slug() !== $slug) : ?>
+                                <p class="description"><?php
+                                    /* translators: %s: login address in use */
+                                    printf(esc_html__('Custom code on this site overrides this. The address in use is %s', 'modus-security'), '<code>' . esc_html(Login_Url::url()) . '</code>');
+                                ?></p>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('REST API', 'modus-security'); ?></th>
+                        <td>
+                            <?php self::checkbox('rest_enabled', __('Restrict the REST API for visitors who are not logged in:', 'modus-security')); ?>
+                            <p>
+                                <select name="<?php echo esc_attr(Settings::OPTION); ?>[rest_mode]" aria-label="<?php esc_attr_e('REST API restriction', 'modus-security'); ?>">
+                                    <option value="all" <?php selected(Settings::get('rest_mode'), 'all'); ?>><?php esc_html_e('Block everything', 'modus-security'); ?></option>
+                                    <option value="users" <?php selected(Settings::get('rest_mode'), 'users'); ?>><?php esc_html_e('Block only the user list', 'modus-security'); ?></option>
+                                </select>
+                            </p>
+                            <p class="description"><?php esc_html_e('Some contact forms and shop checkouts use the REST API for visitors. If one stops working, choose "Block only the user list".', 'modus-security'); ?></p>
+                        </td>
+                    </tr>
+                </table>
+                <?php submit_button(); ?>
+            </form>
+        </div>
+        <?php
+    }
+
+    public static function log_page() {
+        if (isset($_POST['modus_security_clear_log']) && current_user_can('manage_options')) {
+            check_admin_referer('modus_security_clear_log');
+            Logger::clear();
+            echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Security log cleared.', 'modus-security') . '</p></div>';
+        }
+
+        $per_page = 50;
+        $page     = isset($_GET['paged']) ? max(1, (int) $_GET['paged']) : 1;
+        $total    = Logger::count_events();
+        $links    = paginate_links(array(
+            'base'    => add_query_arg('paged', '%#%', admin_url('tools.php?page=modus-security-log')),
+            'format'  => '',
+            'current' => $page,
+            'total'   => max(1, (int) ceil($total / $per_page)),
+        ));
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('Security Log', 'modus-security'); ?></h1>
+            <p class="description"><?php
+                /* translators: 1: days, 2: number of entries */
+                printf(esc_html__('Entries are kept for %1$d days, up to %2$s entries.', 'modus-security'), (int) Logger::retention_days(), esc_html(number_format_i18n(Logger::max_rows())));
+            ?></p>
+            <table class="widefat striped">
+                <thead><tr>
+                    <th scope="col"><?php esc_html_e('Time', 'modus-security'); ?></th>
+                    <th scope="col"><?php esc_html_e('Event', 'modus-security'); ?></th>
+                    <th scope="col"><?php esc_html_e('User', 'modus-security'); ?></th>
+                    <th scope="col"><?php esc_html_e('IP', 'modus-security'); ?></th>
+                    <th scope="col"><?php esc_html_e('Result', 'modus-security'); ?></th>
+                    <th scope="col"><?php esc_html_e('Detail', 'modus-security'); ?></th>
+                </tr></thead>
+                <tbody>
+                <?php if (!$total) : ?>
+                    <tr><td colspan="6"><?php esc_html_e('No events logged yet.', 'modus-security'); ?></td></tr>
+                <?php endif; ?>
+                <?php foreach (Logger::get_events($per_page, $page) as $row) : ?>
+                    <tr>
+                        <td><?php echo esc_html(get_date_from_gmt($row->created_at)); ?></td>
+                        <td><?php echo esc_html(Logger::event_label($row->event)); ?></td>
+                        <td><?php echo esc_html($row->user_login ? $row->user_login : ($row->user_id ? '#' . $row->user_id : '')); ?></td>
+                        <td><?php echo esc_html((string) $row->ip); ?></td>
+                        <td><?php echo esc_html((string) $row->result); ?></td>
+                        <td><?php echo esc_html((string) $row->detail); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php if ($links) : ?>
+                <div class="tablenav"><div class="tablenav-pages"><?php echo wp_kses_post($links); ?></div></div>
+            <?php endif; ?>
+            <?php if ($total) : ?>
+                <form method="post" style="margin-top:20px;" onsubmit="return confirm('<?php echo esc_js(__('Clear the entire security log? This cannot be undone.', 'modus-security')); ?>');">
+                    <?php wp_nonce_field('modus_security_clear_log'); ?>
+                    <button type="submit" name="modus_security_clear_log" value="1" class="button"><?php esc_html_e('Clear log', 'modus-security'); ?></button>
+                </form>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    public static function profile_fields($user) {
+        if (!current_user_can('edit_user', $user->ID) || Two_Factor::get_secret($user->ID) === '') {
+            return;
+        }
+        ?>
+        <h2><?php esc_html_e('Two-Factor Authentication', 'modus-security'); ?></h2>
+        <table class="form-table" role="presentation">
+            <tr>
+                <th scope="row"><?php esc_html_e('Reset 2FA', 'modus-security'); ?></th>
+                <td>
+                    <?php wp_nonce_field('modus_security_reset_' . $user->ID, 'modus_security_reset_nonce', false); ?>
+                    <label><input type="checkbox" name="modus_security_reset" value="1" /> <?php esc_html_e('Forget this authenticator app and set up a new one at the next login', 'modus-security'); ?></label>
+                </td>
+            </tr>
+        </table>
+        <?php
+    }
+
+    public static function save_profile($user_id) {
+        $nonce = isset($_POST['modus_security_reset_nonce']) ? sanitize_text_field(wp_unslash($_POST['modus_security_reset_nonce'])) : '';
+        if (empty($_POST['modus_security_reset']) || !wp_verify_nonce($nonce, 'modus_security_reset_' . $user_id) || !current_user_can('edit_user', $user_id)) {
+            return;
+        }
+        Two_Factor::reset($user_id);
+        Logger::log('2fa_reset', array(
+            'user_id' => $user_id,
+            'result'  => 'reset',
+            'detail'  => 'by ' . wp_get_current_user()->user_login,
+        ));
+    }
+}
