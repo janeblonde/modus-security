@@ -41,7 +41,12 @@ jobs:
       - name: Test hardening on Apache with Sucuri installed
         run: |
           sudo cp tests/hardening.php /var/www/hardening.php
-          sudo -u www-data wp --path=/var/www/wp eval-file /var/www/hardening.php
+          set -o pipefail
+          sudo -u www-data wp --path=/var/www/wp eval-file /var/www/hardening.php 2>&1 | tee /tmp/result.txt || {
+            # Show the failures on the run's summary page.
+            echo "::error::$(grep -v '^ok' /tmp/result.txt | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          }
       - name: Test Sucuri's file editor setting
         run: |
           W="sudo -u www-data wp --path=/var/www/wp"
