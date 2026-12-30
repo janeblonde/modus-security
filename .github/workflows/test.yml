@@ -1,0 +1,59 @@
+name: Test
+on:
+  push:
+    branches: ['**']
+permissions:
+  contents: read
+jobs:
+  apache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check PHP syntax
+        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Set up Apache, MySQL and WordPress
+        run: |
+          sudo systemctl start mysql
+          sudo apt-get update -q
+          sudo apt-get install -yq apache2 libapache2-mod-php php-mysql
+          curl -sfLo wp-cli.phar https://github.com/wp-cli/wp-cli/releases/latest/download/wp-cli.phar || curl -sfLo wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+          sudo install -m 755 wp-cli.phar /usr/local/bin/wp && rm wp-cli.phar
+          mysql -uroot -proot -e "CREATE DATABASE wp; CREATE USER wp@localhost IDENTIFIED BY 'wp'; GRANT ALL ON wp.* TO wp@localhost;"
+          sudo a2enmod rewrite
+          echo 'AllowOverride All' > /tmp/override.conf && chmod 666 /tmp/override.conf
+          printf '<VirtualHost *:80>\nDocumentRoot /var/www/wp\n<Directory /var/www/wp>\nInclude /tmp/override.conf\nRequire all granted\n</Directory>\n</VirtualHost>\n' | sudo tee /etc/apache2/sites-available/000-default.conf
+          # Apache has a private /tmp under systemd, so copy the file where it can see it.
+          sudo sed -i 's#/tmp/override.conf#/etc/apache2/override.conf#' /etc/apache2/sites-available/000-default.conf
+          printf '#!/bin/sh\ncp /tmp/override.conf /etc/apache2/override.conf && systemctl restart apache2\n' | sudo tee /usr/local/bin/reload-apache && sudo chmod 755 /usr/local/bin/reload-apache
+          echo 'www-data ALL=(root) NOPASSWD: /usr/local/bin/reload-apache' | sudo tee /etc/sudoers.d/reload-apache
+          sudo mkdir -p /var/www/wp && sudo chown www-data /var/www /var/www/wp
+          sudo /usr/local/bin/reload-apache
+          W="sudo -u www-data wp --path=/var/www/wp"
+          $W core download --quiet
+          $W config create --dbname=wp --dbuser=wp --dbpass=wp --quiet
+          $W core install --url=http://localhost --title=Test --admin_user=admin --admin_email=admin@example.test --skip-email --quiet
+          $W rewrite structure '/%postname%/'
+          printf 'RewriteEngine On\nRewriteRule ^index\\.php$ - [L]\nRewriteCond %%{REQUEST_FILENAME} !-f\nRewriteCond %%{REQUEST_FILENAME} !-d\nRewriteRule . /index.php [L]\n' | sudo -u www-data tee /var/www/wp/.htaccess
+          git archive --prefix=modus-security/ HEAD | sudo -u www-data tar -x -C /var/www/wp/wp-content/plugins
+          $W plugin install sucuri-scanner --activate --quiet
+          $W plugin activate modus-security
+      - name: Test hardening on Apache with Sucuri installed
+        run: |
+          sudo cp tests/hardening.php /var/www/hardening.php
+          sudo -u www-data wp --path=/var/www/wp eval-file /var/www/hardening.php
+      - name: Test Sucuri's file editor setting
+        run: |
+          W="sudo -u www-data wp --path=/var/www/wp"
+          $W eval 'ModusSecurity\Hardening::switch_off("file_editor");'
+          echo "define('DISALLOW_FILE_EDIT', true);" | sudo tee -a /var/www/wp/wp-config.php
+          cat > /tmp/editor.php <<'PHP'
+          <?php
+          define('WP_USE_THEMES', false);
+          require '/var/www/wp/wp-config.php';
+          echo ModusSecurity\Hardening::set_elsewhere('file_editor');
+          PHP
+          test "$(sudo -u www-data php /tmp/editor.php)" = sucuri
+      - name: Show logs on failure
+        if: failure()
+        run: sudo tail -50 /var/log/apache2/error.log

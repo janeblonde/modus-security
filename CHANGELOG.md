@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+New hardening options under Settings > Modus Security. Each is off until you switch it on:
+
+- Block PHP in uploads, wp-includes and wp-content, with a list of files to allow.
+- Turn off the plugin and theme editor.
+- Turn off XML-RPC.
+- Hide the WordPress version on public pages.
+
+Each option shows Yes, No or Set by Sucuri. Sucuri's own settings are left alone.
+
 ## 1.0.0
 
 First release. Combines "Simple 2FA with Google Authenticator" 1.6.1 and "Block access to REST API" 1.0.

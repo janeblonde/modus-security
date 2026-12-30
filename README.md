@@ -6,6 +6,7 @@ A WordPress plugin that protects logins and keeps a record of what happened.
 - **Login lockout.** Three failed passwords in 20 minutes block that username and IP address for 20 minutes.
 - **Private login address.** Log in at `/signin`. Direct visits to `wp-login.php` and `wp-admin` go to the homepage.
 - **REST API control.** Visitors who are not logged in are blocked from the whole REST API, or only from the user list.
+- **Hardening.** Optional switches to block PHP in folders where it shouldn't run, turn off the file editor and XML-RPC, and hide the WordPress version.
 - **Security log.** Logins, failures, lockouts and 2FA changes, under Tools > Security Log.
 
 Requires WordPress 5.8 and PHP 7.4 or later.
@@ -28,10 +29,21 @@ Go to Settings > Modus Security to switch each feature on or off and change the 
 
 By default the whole REST API is blocked for visitors. Some contact forms and shop checkouts need it. If one stops working, choose "Block only the user list".
 
+## Hardening
+
+These options are off until you switch them on under Settings > Modus Security. Switch them on one at a time and check the site after each.
+
+The three PHP blocks add rules to an `.htaccess` file in that folder. The plugin then requests real files to check that PHP is blocked and everything else still loads. If the server ignores the rules, as nginx does, or doesn't accept them, the plugin removes them and says so.
+
+Each option shows Yes, No or Set by Sucuri. Where Sucuri already provides the protection, Modus Security leaves it alone and you change it in Sucuri. Sucuri's folder rules keep working even if its plugin is removed.
+
+If a plugin stops working after you block PHP in wp-content, add the file it needs to the allowed list.
+
 ## Locked out?
 
 - **Lost phone:** another administrator can tick "Reset 2FA" on your user profile.
 - **No other administrator:** add `define('MODUS_SECURITY_DISABLE', true);` to `wp-config.php`, log in at `wp-login.php`, reset 2FA on your profile, then remove the line.
+- **Site broken by a PHP block:** delete the lines between `# BEGIN Modus Security` and `# END Modus Security` in the `.htaccess` file in that folder. `MODUS_SECURITY_DISABLE` does not remove them.
 
 ## Things to know
 

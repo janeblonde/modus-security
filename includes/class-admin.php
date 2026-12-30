@@ -15,6 +15,8 @@ class Admin {
         add_filter('plugin_action_links_' . plugin_basename(MODUS_SECURITY_FILE), array(__CLASS__, 'action_links'));
         add_filter('admin_footer_text', array(__CLASS__, 'footer'));
 
+        add_action('admin_post_modus_security_hardening', array(__CLASS__, 'save_hardening'));
+
         add_action('show_user_profile', array(__CLASS__, 'profile_fields'));
         add_action('edit_user_profile', array(__CLASS__, 'profile_fields'));
         add_action('personal_options_update', array(__CLASS__, 'save_profile'));
@@ -116,8 +118,103 @@ class Admin {
                 </table>
                 <?php submit_button(); ?>
             </form>
+            <?php self::hardening_section(); ?>
         </div>
         <?php
+    }
+
+    private static function hardening_section() {
+        $notice = get_transient('modus_security_notice_' . get_current_user_id());
+        ?>
+        <h2 id="hardening"><?php esc_html_e('Hardening', 'modus-security'); ?></h2>
+        <?php
+        if (is_array($notice)) {
+            delete_transient('modus_security_notice_' . get_current_user_id());
+            printf('<div class="notice notice-%s inline"><p>%s</p></div>', $notice['ok'] ? 'success' : 'error', esc_html($notice['text']));
+        }
+        ?>
+        <p><?php esc_html_e('Switch these on one at a time and check the site after each one. Each can be switched off again. Anything already set by Sucuri is left alone and can be changed in Sucuri.', 'modus-security'); ?></p>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+            <input type="hidden" name="action" value="modus_security_hardening" />
+            <?php wp_nonce_field('modus_security_hardening'); ?>
+            <table class="widefat striped" style="max-width:960px;">
+                <tbody>
+                <?php foreach (Hardening::options() as $key => $option) : ?>
+                    <tr>
+                        <td><strong><?php echo esc_html($option['label']); ?></strong><br /><?php echo esc_html($option['help']); ?>
+                            <?php if ($key === 'version' && Hardening::set_elsewhere($key) === 'sucuri') : ?>
+                                <?php esc_html_e('Sucuri hides it in the page header only. Switch this on to cover feeds and file addresses too.', 'modus-security'); ?>
+                            <?php endif; ?>
+                        </td>
+                        <td style="width:180px;"><?php echo esc_html(self::hardening_status($key)); ?></td>
+                        <td style="width:110px;">
+                            <?php if (Hardening::can_change($key) && (Hardening::is_on($key) || Hardening::can_switch_on($key))) : ?>
+                                <button type="submit" class="button" name="change" value="<?php echo esc_attr((Hardening::is_on($key) ? 'off:' : 'on:') . $key); ?>" aria-label="<?php echo esc_attr((Hardening::is_on($key) ? __('Switch off', 'modus-security') : __('Switch on', 'modus-security')) . ': ' . $option['label']); ?>"><?php Hardening::is_on($key) ? esc_html_e('Switch off', 'modus-security') : esc_html_e('Switch on', 'modus-security'); ?></button>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php if (Hardening::can_change('php_content') && Hardening::can_switch_on('php_content')) : ?>
+                <p>
+                    <label for="modus-allowed"><strong><?php esc_html_e('PHP files allowed in wp-content', 'modus-security'); ?></strong></label><br />
+                    <textarea id="modus-allowed" name="allowed" rows="3" cols="40"><?php echo esc_textarea(implode("\n", Hardening::allowed_files())); ?></textarea><br />
+                    <span class="description"><?php esc_html_e('One file name per line, such as ajax.php. A name is allowed in every wp-content folder except uploads when that is blocked, so list only what a plugin needs.', 'modus-security'); ?></span>
+                </p>
+                <p><button type="submit" class="button" name="change" value="allowed"><?php esc_html_e('Save allowed files', 'modus-security'); ?></button></p>
+            <?php endif; ?>
+        </form>
+        <?php
+    }
+
+    private static function hardening_status($key) {
+        $elsewhere = Hardening::set_elsewhere($key);
+        if ($elsewhere === 'sucuri') {
+            return __('Set by Sucuri', 'modus-security');
+        }
+        if ($elsewhere === 'other') {
+            return __('Yes, set outside this plugin', 'modus-security');
+        }
+        if (!Hardening::is_on($key)) {
+            return __('No', 'modus-security');
+        }
+        if (Hardening::is_missing($key)) {
+            return __('No: the rules have been removed. Switch it off, then on again.', 'modus-security');
+        }
+        return Hardening::is_unconfirmed($key) ? __('Yes, but could not be checked', 'modus-security') : __('Yes', 'modus-security');
+    }
+
+    public static function save_hardening() {
+        check_admin_referer('modus_security_hardening');
+        $change = isset($_POST['change']) && is_string($_POST['change']) ? sanitize_text_field(wp_unslash($_POST['change'])) : '';
+        $parts  = $change === 'allowed' ? array('allowed', 'php_content') : explode(':', $change);
+        if (count($parts) !== 2 || !in_array($parts[0], array('on', 'off', 'allowed'), true) || !isset(Hardening::options()[$parts[1]]) || !Hardening::can_change($parts[1])) {
+            wp_die(esc_html__('You cannot change this setting.', 'modus-security'), '', array('response' => 403));
+        }
+
+        list($what, $key) = $parts;
+        $label = Hardening::options()[$key]['label'];
+        if ($what === 'allowed') {
+            $result = Hardening::save_allowed(isset($_POST['allowed']) && is_string($_POST['allowed']) ? sanitize_textarea_field(wp_unslash($_POST['allowed'])) : '');
+            $text   = __('Allowed files saved.', 'modus-security');
+        } elseif ($what === 'on') {
+            $result = Hardening::switch_on($key);
+            /* translators: %s: option name */
+            $text = sprintf(__('Switched on: %s', 'modus-security'), $label);
+        } else {
+            $result = Hardening::switch_off($key);
+            /* translators: %s: option name */
+            $text = sprintf(__('Switched off: %s', 'modus-security'), $label);
+        }
+
+        $ok = !is_wp_error($result);
+        if ($ok && $what !== 'allowed') {
+            Logger::log('hardening_' . $what, array('user_id' => get_current_user_id(), 'result' => $what, 'detail' => $label));
+        }
+        set_transient('modus_security_notice_' . get_current_user_id(), array('ok' => $ok, 'text' => $ok ? $text : $result->get_error_message()), MINUTE_IN_SECONDS);
+        wp_safe_redirect(admin_url('options-general.php?page=modus-security#hardening'));
+        exit;
     }
 
     public static function log_page() {

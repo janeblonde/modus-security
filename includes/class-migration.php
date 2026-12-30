@@ -31,6 +31,7 @@ class Migration {
         }
         Logger::maybe_create_table();
         self::copy_data();
+        Hardening::on_activate();
 
         $active = (array) get_option('active_plugins', array());
         if ($network_wide) {

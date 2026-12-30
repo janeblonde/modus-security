@@ -7,7 +7,7 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 
 function modus_security_uninstall_site() {
     global $wpdb;
-    foreach (array('modus_security_settings', 'modus_security_db_version', 'modus_security_replaced', 'modus_security_log_imported') as $option) {
+    foreach (array('modus_security_settings', 'modus_security_db_version', 'modus_security_replaced', 'modus_security_log_imported', 'modus_security_hardening') as $option) {
         delete_option($option);
     }
     foreach (array('_transient_modus_security_', '_transient_timeout_modus_security_') as $prefix) {

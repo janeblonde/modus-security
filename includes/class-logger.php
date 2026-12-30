@@ -144,6 +144,8 @@ class Logger {
             '2fa_reset'     => __('2FA reset', 'modus-security'),
             '2fa_failed'    => __('2FA code failed', 'modus-security'),
             '2fa_locked'    => __('2FA lockout', 'modus-security'),
+            'hardening_on'  => __('Hardening switched on', 'modus-security'),
+            'hardening_off' => __('Hardening switched off', 'modus-security'),
         );
         return isset($labels[$event]) ? $labels[$event] : $event;
     }
