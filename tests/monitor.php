@@ -1,5 +1,6 @@
 <?php
 /** Checks dashboard reports, with the dashboard's side faked. Run by .github/workflows/test.yml with wp eval-file. */
+use ModusSecurity\Hardening;
 use ModusSecurity\Logger;
 use ModusSecurity\Monitor;
 
@@ -27,11 +28,12 @@ Monitor::run();
 $ok('nothing sent without a key', $sent === array() && !wp_next_scheduled(Monitor::CRON_HOOK) && !wp_next_scheduled(Monitor::SOON_HOOK));
 $ok('bad key refused', is_wp_error(Monitor::connect('nonsense')) && !Monitor::is_connected() && $sent === array());
 
+Hardening::switch_on('xmlrpc');
 $ok('connects', Monitor::connect(" $key\n") === true && Monitor::is_connected());
 $ok('sends the key and address', $sent[0]['key'] === $key && $sent[0]['url'] === home_url('/'));
 $ok('sends existing log entries', count($sent[0]['events']) === 1 && $sent[0]['events'][0]['user'] === 'before', $sent[0]['events']);
 $ok('sends versions', $sent[0]['wp'] === get_bloginfo('version') && $sent[0]['version'] === MODUS_SECURITY_VERSION && count($sent[0]['plugins']) >= 1);
-$ok('sends settings and hardening', $sent[0]['settings']['two_factor_enabled'] === true && $sent[0]['hardening']['xmlrpc'] === 'off', $sent[0]);
+$ok('sends settings and hardening', $sent[0]['settings']['two_factor_enabled'] === true && $sent[0]['hardening']['xmlrpc'] === 'on', $sent[0]);
 Monitor::init();
 $ok('hourly task scheduled', wp_get_schedule(Monitor::CRON_HOOK) === 'hourly');
 
