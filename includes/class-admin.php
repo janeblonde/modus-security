@@ -16,6 +16,7 @@ class Admin {
         add_filter('admin_footer_text', array(__CLASS__, 'footer'));
 
         add_action('admin_post_modus_security_hardening', array(__CLASS__, 'save_hardening'));
+        add_action('admin_post_modus_security_monitor', array(__CLASS__, 'save_monitor'));
 
         add_action('show_user_profile', array(__CLASS__, 'profile_fields'));
         add_action('edit_user_profile', array(__CLASS__, 'profile_fields'));
@@ -132,21 +133,91 @@ class Admin {
                 </table>
                 <?php submit_button(); ?>
             </form>
+            <?php self::monitor_section(); ?>
             <?php self::hardening_section(); ?>
         </div>
         <?php
     }
 
-    private static function hardening_section() {
-        $notice = get_transient('modus_security_notice_' . get_current_user_id());
-        ?>
-        <h2 id="hardening"><?php esc_html_e('Hardening', 'modus-security'); ?></h2>
-        <?php
-        if (is_array($notice)) {
-            delete_transient('modus_security_notice_' . get_current_user_id());
+    /** Shows the result of the last button press, once. */
+    private static function show_notice($section) {
+        $name   = 'modus_security_notice_' . get_current_user_id();
+        $notice = get_transient($name);
+        if (is_array($notice) && isset($notice['section']) && $notice['section'] === $section) {
+            delete_transient($name);
             printf('<div class="notice notice-%s inline"><p>%s</p></div>', $notice['ok'] ? 'success' : 'error', esc_html($notice['text']));
         }
+    }
+
+    private static function finish($section, $ok, $text) {
+        set_transient('modus_security_notice_' . get_current_user_id(), array('section' => $section, 'ok' => $ok, 'text' => $text), MINUTE_IN_SECONDS);
+        wp_safe_redirect(admin_url('options-general.php?page=modus-security#' . $section));
+        exit;
+    }
+
+    private static function monitor_section() {
+        $status = Monitor::status();
         ?>
+        <h2 id="monitor"><?php esc_html_e('WP Sitters dashboard', 'modus-security'); ?></h2>
+        <?php self::show_notice('monitor'); ?>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+            <input type="hidden" name="action" value="modus_security_monitor" />
+            <?php wp_nonce_field('modus_security_monitor'); ?>
+            <?php if (Monitor::is_connected()) : ?>
+                <p><?php
+                    if ($status['last_ok']) {
+                        /* translators: %s: a length of time, such as "20 minutes" */
+                        echo esc_html(sprintf(__('Connected. The last report was sent %s ago.', 'modus-security'), human_time_diff($status['last_ok'])));
+                    } else {
+                        esc_html_e('Connected, but no report has been sent yet.', 'modus-security');
+                    }
+                ?></p>
+                <?php if ($status['error'] !== '') : ?>
+                    <p style="color:#b32d2e;"><?php echo esc_html($status['error']); ?></p>
+                <?php endif; ?>
+                <p>
+                    <button type="submit" class="button" name="change" value="send"><?php esc_html_e('Send a report now', 'modus-security'); ?></button>
+                    <button type="submit" class="button" name="change" value="disconnect"><?php esc_html_e('Disconnect', 'modus-security'); ?></button>
+                </p>
+            <?php else : ?>
+                <p><?php esc_html_e('Not connected, so nothing is sent. To see this site in the dashboard, add it there and paste its connection key here.', 'modus-security'); ?></p>
+                <p>
+                    <input type="text" class="regular-text code" name="key" autocomplete="off" spellcheck="false" placeholder="wps_..." aria-label="<?php esc_attr_e('Connection key', 'modus-security'); ?>" />
+                    <button type="submit" class="button" name="change" value="connect"><?php esc_html_e('Connect', 'modus-security'); ?></button>
+                </p>
+            <?php endif; ?>
+            <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress, PHP and plugin versions, and any updates waiting. The dashboard cannot change anything on this site.', 'modus-security'); ?></p>
+        </form>
+        <?php
+    }
+
+    public static function save_monitor() {
+        check_admin_referer('modus_security_monitor');
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You cannot change this setting.', 'modus-security'), '', array('response' => 403));
+        }
+        $change = isset($_POST['change']) && is_string($_POST['change']) ? sanitize_key($_POST['change']) : '';
+        if ($change === 'disconnect') {
+            Monitor::disconnect();
+            self::finish('monitor', true, __('Disconnected. Nothing more will be sent.', 'modus-security'));
+        }
+        $result = $change === 'connect'
+            ? Monitor::connect(isset($_POST['key']) && is_string($_POST['key']) ? sanitize_text_field(wp_unslash($_POST['key'])) : '')
+            : Monitor::run();
+        if (is_wp_error($result)) {
+            $text = $result->get_error_message();
+            if ($change === 'connect' && Monitor::is_connected()) {
+                $text .= ' ' . __('The key was saved, and the site will keep trying every hour.', 'modus-security');
+            }
+            self::finish('monitor', false, $text);
+        }
+        self::finish('monitor', true, $change === 'connect' ? __('Connected. The first report has been sent.', 'modus-security') : __('Report sent.', 'modus-security'));
+    }
+
+    private static function hardening_section() {
+        ?>
+        <h2 id="hardening"><?php esc_html_e('Hardening', 'modus-security'); ?></h2>
+        <?php self::show_notice('hardening'); ?>
         <p><?php esc_html_e('Switch these on one at a time and check the site after each one. Each can be switched off again. Anything already set by Sucuri is left alone and can be changed in Sucuri.', 'modus-security'); ?></p>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
             <input type="hidden" name="action" value="modus_security_hardening" />
@@ -226,9 +297,7 @@ class Admin {
         if ($ok && $what !== 'allowed') {
             Logger::log('hardening_' . $what, array('user_id' => get_current_user_id(), 'result' => $what, 'detail' => $label));
         }
-        set_transient('modus_security_notice_' . get_current_user_id(), array('ok' => $ok, 'text' => $ok ? $text : $result->get_error_message()), MINUTE_IN_SECONDS);
-        wp_safe_redirect(admin_url('options-general.php?page=modus-security#hardening'));
-        exit;
+        self::finish('hardening', $ok, $ok ? $text : $result->get_error_message());
     }
 
     public static function log_page() {

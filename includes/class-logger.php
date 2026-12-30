@@ -125,6 +125,18 @@ class Logger {
         ));
     }
 
+    /** Entries newer than an id, oldest first. */
+    public static function get_events_after($id, $limit) {
+        global $wpdb;
+        $table = self::table();
+        return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE id > %d ORDER BY id ASC LIMIT %d", $id, $limit));
+    }
+
+    public static function last_id() {
+        global $wpdb;
+        return (int) $wpdb->get_var('SELECT MAX(id) FROM ' . self::table());
+    }
+
     public static function count_events() {
         global $wpdb;
         return (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . self::table());

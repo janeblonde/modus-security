@@ -8,6 +8,7 @@ A WordPress plugin that protects logins and keeps a record of what happened.
 - **REST API control.** Visitors who are not logged in are blocked from the whole REST API, or only from the user list.
 - **Hardening.** Optional switches to block PHP in folders where it shouldn't run, turn off the file editor and XML-RPC, and hide the WordPress version.
 - **Hourly update checks.** WordPress, plugin and theme updates show up within about an hour instead of 12.
+- **Dashboard reports.** Optional. Sends the log, versions and waiting updates to the WP Sitters dashboard.
 - **Security log.** Logins, failures, lockouts and 2FA changes, under Tools > Security Log.
 
 Requires WordPress 5.8 and PHP 7.4 or later.
@@ -40,6 +41,18 @@ Each option shows Yes, No or Set by Sucuri. Where Sucuri already provides the pr
 
 If a plugin stops working after you block PHP in wp-content, add the file it needs to the allowed list.
 
+## WP Sitters dashboard
+
+This is off until you connect the site, and it needs a connection key from the owner of the dashboard. Paste the key under Settings > Modus Security and choose Connect.
+
+A connected site reports every hour, and within a few minutes of a security event. It sends:
+
+- the security log, including usernames and IP addresses
+- which Modus Security features are on
+- WordPress, PHP and plugin versions, and any updates waiting
+
+Reports go one way over HTTPS. The dashboard cannot log in to the site or change anything on it. Disconnect at any time on the same page.
+
 ## Locked out?
 
 - **Lost phone:** another administrator can tick "Reset 2FA" on your user profile.
@@ -51,12 +64,15 @@ If a plugin stops working after you block PHP in wp-content, add the file it nee
 - 2FA applies to logins through the WordPress login page. Application passwords skip 2FA by design, so remove any you don't use. Normal passwords don't work over XML-RPC while 2FA is on.
 - Hiding the login page keeps bots away but isn't a secret: some WordPress pages, such as password reset, still link to it.
 - The log stores usernames and IP addresses for 30 days, which may need a mention in your privacy policy.
-- Hourly checks need WordPress's scheduled tasks to run. On a quiet or heavily cached site they run late unless the server triggers `wp-cron.php` itself.
-- To find its own updates, the plugin asks GitHub for the latest release. It sends no information about your site.
+- If the site is connected to the dashboard, the log is also kept there for 30 days.
+- Hourly checks and reports need WordPress's scheduled tasks to run. On a quiet or heavily cached site they run late unless the server triggers `wp-cron.php` itself.
+- To find its own updates, the plugin asks GitHub for the latest release. That request sends no information about your site.
 
 ## For developers
 
 Filters: `modus_security_login_slug`, `modus_security_max_attempts`, `modus_security_window_seconds`, `modus_security_lockout_seconds`, `modus_security_client_ip`, `modus_security_log_retention_days`, `modus_security_log_max_rows`. The older `modus_hlm_*` and `simple_2fa_log_*` filters still work.
+
+`modus_security_monitor_endpoint` changes where reports are sent.
 
 The `modus_security_event` action fires after each logged event, with the stored row.
 

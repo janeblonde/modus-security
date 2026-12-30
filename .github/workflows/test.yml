@@ -57,6 +57,14 @@ jobs:
             echo "::error::$(grep -v '^ok' /tmp/result.txt | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
             exit 1
           }
+      - name: Test dashboard reports
+        run: |
+          set -o pipefail
+          sudo cp tests/monitor.php /var/www/monitor.php
+          sudo -u www-data wp --path=/var/www/wp eval-file /var/www/monitor.php 2>&1 | tee /tmp/result.txt || {
+            echo "::error::$(grep -v '^ok' /tmp/result.txt | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          }
       - name: Test Sucuri's file editor setting
         run: |
           W="sudo -u www-data wp --path=/var/www/wp"

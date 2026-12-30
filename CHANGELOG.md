@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Can report to the WP Sitters dashboard, so several sites can be watched in one place. Nothing is sent until you paste a connection key under Settings > Modus Security.
+
 ## 1.2.0
 
 - Looks for WordPress, plugin and theme updates every hour instead of every 12 hours. It does not install them. You can switch this off under Settings > Modus Security.
