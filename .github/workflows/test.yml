@@ -8,6 +8,8 @@ jobs:
   apache:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Unfinished work may fail without emailing anyone. The main version may not.
+    continue-on-error: ${{ github.ref != 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
       - name: Check PHP syntax
@@ -44,6 +46,14 @@ jobs:
           set -o pipefail
           sudo -u www-data wp --path=/var/www/wp eval-file /var/www/hardening.php 2>&1 | tee /tmp/result.txt || {
             # Show the failures on the run's summary page.
+            echo "::error::$(grep -v '^ok' /tmp/result.txt | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          }
+      - name: Test update checks
+        run: |
+          set -o pipefail
+          sudo cp tests/updates.php /var/www/updates.php
+          sudo -u www-data wp --path=/var/www/wp eval-file /var/www/updates.php 2>&1 | tee /tmp/result.txt || {
             echo "::error::$(grep -v '^ok' /tmp/result.txt | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
             exit 1
           }

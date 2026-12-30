@@ -15,6 +15,7 @@ function modus_security_uninstall_site() {
     }
     $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}modus_security_log");
     wp_clear_scheduled_hook('modus_security_prune_log');
+    wp_clear_scheduled_hook('modus_security_check_updates');
 }
 
 if (is_multisite()) {
@@ -27,6 +28,8 @@ if (is_multisite()) {
     modus_security_uninstall_site();
 }
 
-delete_site_transient('modus_security_release');
+foreach (array('modus_security_latest', 'modus_security_notes', 'modus_security_release') as $modus_security_transient) {
+    delete_site_transient($modus_security_transient);
+}
 delete_metadata('user', 0, 'modus_security_2fa_secret', '', true);
 delete_metadata('user', 0, 'modus_security_2fa_last_slice', '', true);

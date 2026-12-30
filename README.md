@@ -7,6 +7,7 @@ A WordPress plugin that protects logins and keeps a record of what happened.
 - **Private login address.** Log in at `/signin`. Direct visits to `wp-login.php` and `wp-admin` go to the homepage.
 - **REST API control.** Visitors who are not logged in are blocked from the whole REST API, or only from the user list.
 - **Hardening.** Optional switches to block PHP in folders where it shouldn't run, turn off the file editor and XML-RPC, and hide the WordPress version.
+- **Hourly update checks.** WordPress, plugin and theme updates show up within about an hour instead of 12.
 - **Security log.** Logins, failures, lockouts and 2FA changes, under Tools > Security Log.
 
 Requires WordPress 5.8 and PHP 7.4 or later.
@@ -50,7 +51,8 @@ If a plugin stops working after you block PHP in wp-content, add the file it nee
 - 2FA applies to logins through the WordPress login page. Application passwords skip 2FA by design, so remove any you don't use. Normal passwords don't work over XML-RPC while 2FA is on.
 - Hiding the login page keeps bots away but isn't a secret: some WordPress pages, such as password reset, still link to it.
 - The log stores usernames and IP addresses for 30 days, which may need a mention in your privacy policy.
-- To find updates, the plugin asks GitHub for the latest release. It sends no information about your site.
+- Hourly checks need WordPress's scheduled tasks to run. On a quiet or heavily cached site they run late unless the server triggers `wp-cron.php` itself.
+- To find its own updates, the plugin asks GitHub for the latest release. It sends no information about your site.
 
 ## For developers
 

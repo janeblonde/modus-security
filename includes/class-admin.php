@@ -115,6 +115,20 @@ class Admin {
                             <p class="description"><?php esc_html_e('Some contact forms and shop checkouts use the REST API for visitors. If one stops working, choose "Block only the user list".', 'modus-security'); ?></p>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Update checks', 'modus-security'); ?></th>
+                        <td>
+                            <?php self::checkbox('hourly_updates', __('Look for WordPress, plugin and theme updates every hour instead of every 12 hours', 'modus-security')); ?>
+                            <p class="description"><?php
+                                $checked = Update_Checker::last_checked();
+                                esc_html_e('This only finds updates. It does not install them.', 'modus-security');
+                                if ($checked) {
+                                    /* translators: %s: a length of time, such as "20 minutes" */
+                                    echo ' ' . esc_html(sprintf(__('Plugins were last checked %s ago.', 'modus-security'), human_time_diff($checked)));
+                                }
+                            ?></p>
+                        </td>
+                    </tr>
                 </table>
                 <?php submit_button(); ?>
             </form>

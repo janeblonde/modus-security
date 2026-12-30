@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Looks for WordPress, plugin and theme updates every hour instead of every 12 hours. It does not install them. You can switch this off under Settings > Modus Security.
+- "Check again" under Dashboard > Updates finds a new Modus Security release straight away.
+
 ## 1.1.0
 
 New hardening options under Settings > Modus Security. Each is off until you switch it on:

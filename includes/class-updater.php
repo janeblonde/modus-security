@@ -11,8 +11,13 @@ if (!defined('ABSPATH')) {
  */
 class Updater {
 
-    const REPO  = 'janeblonde/modus-security';
-    const CACHE = 'modus_security_release';
+    const REPO = 'janeblonde/modus-security';
+
+    /** Last version seen, used when GitHub cannot be reached. */
+    const LAST_SEEN = 'modus_security_latest';
+
+    /** Release notes for the "View details" window. */
+    const NOTES = 'modus_security_notes';
 
     public static function init() {
         add_filter('update_plugins_github.com', array(__CLASS__, 'check'), 10, 3);
@@ -23,17 +28,52 @@ class Updater {
         if ($plugin_file !== plugin_basename(MODUS_SECURITY_FILE)) {
             return $update;
         }
-        $release = self::latest();
-        if (!$release) {
+        // WordPress already limits how often it asks, so this is not cached.
+        $version = self::latest_version($plugin_data['Version']);
+        if (!$version) {
             return $update;
         }
         return array(
             'slug'         => 'modus-security',
-            'version'      => $release['version'],
+            'version'      => $version,
             'url'          => 'https://github.com/' . self::REPO,
-            'package'      => $release['package'],
+            'package'      => self::package($version),
             'requires_php' => '7.4',
         );
+    }
+
+    private static function package($version) {
+        return 'https://github.com/' . self::REPO . '/releases/download/v' . $version . '/modus-security.zip';
+    }
+
+    /**
+     * The latest release, read from where GitHub's "latest release" page
+     * redirects. Unlike GitHub's API, this has no small hourly limit shared by
+     * every site on the same server.
+     *
+     * @return string|false
+     */
+    private static function latest_version($installed) {
+        $location = wp_remote_retrieve_header(self::head('https://github.com/' . self::REPO . '/releases/latest'), 'location');
+        if (!is_string($location) || !preg_match('~/' . preg_quote(self::REPO, '~') . '/releases/tag/v(\d+\.\d+\.\d+)$~D', $location, $match)) {
+            return get_site_transient(self::LAST_SEEN);
+        }
+        $version = $match[1];
+        // Do not offer a release whose zip is missing.
+        if (version_compare($version, $installed, '>') && wp_remote_retrieve_response_code(self::head(self::package($version))) !== 302) {
+            return false;
+        }
+        set_site_transient(self::LAST_SEEN, $version, DAY_IN_SECONDS);
+        return $version;
+    }
+
+    private static function head($url) {
+        return wp_remote_head($url, array('timeout' => 10, 'redirection' => 0, 'user-agent' => self::user_agent()));
+    }
+
+    /** WordPress's default would send the site's address. */
+    private static function user_agent() {
+        return 'modus-security-updater';
     }
 
     /** Content of the "View details" window. */
@@ -41,7 +81,7 @@ class Updater {
         if ($action !== 'plugin_information' || !isset($args->slug) || $args->slug !== 'modus-security') {
             return $result;
         }
-        $release = self::latest();
+        $release = self::notes();
         if (!$release) {
             return $result;
         }
@@ -51,39 +91,28 @@ class Updater {
             'version'       => $release['version'],
             'author'        => '<a href="https://modus.ie">Modus</a>',
             'homepage'      => 'https://github.com/' . self::REPO,
-            'download_link' => $release['package'],
+            'download_link' => self::package($release['version']),
             'sections'      => array('changelog' => wpautop(esc_html($release['notes']))),
         );
     }
 
-    /** @return array|false version, package and notes of the latest release */
-    private static function latest() {
-        $cached = get_site_transient(self::CACHE);
-        if (is_array($cached)) {
-            return $cached ? $cached : false;
+    /** @return array|false version and notes of the latest release */
+    private static function notes() {
+        $notes = get_site_transient(self::NOTES);
+        if (is_array($notes)) {
+            return $notes;
         }
-
-        $found    = array();
         $response = wp_remote_get('https://api.github.com/repos/' . self::REPO . '/releases/latest', array(
             'timeout'    => 10,
-            'user-agent' => 'modus-security-updater', // The default would send the site's address.
+            'user-agent' => self::user_agent(),
             'headers'    => array('Accept' => 'application/vnd.github+json'),
         ));
-        if (wp_remote_retrieve_response_code($response) === 200) {
-            $data   = json_decode(wp_remote_retrieve_body($response), true);
-            $prefix = 'https://github.com/' . self::REPO . '/releases/download/';
-            foreach (isset($data['assets']) ? (array) $data['assets'] : array() as $asset) {
-                if ($asset['name'] === 'modus-security.zip' && strpos($asset['browser_download_url'], $prefix) === 0) {
-                    $found = array(
-                        'version' => ltrim($data['tag_name'], 'v'),
-                        'package' => $asset['browser_download_url'],
-                        'notes'   => (string) $data['body'],
-                    );
-                }
-            }
+        $data = json_decode(wp_remote_retrieve_body($response), true);
+        if (wp_remote_retrieve_response_code($response) !== 200 || !isset($data['tag_name'])) {
+            return false;
         }
-        // Remember failures too, to stay within GitHub's hourly request limit.
-        set_site_transient(self::CACHE, $found, $found ? 6 * HOUR_IN_SECONDS : HOUR_IN_SECONDS);
-        return $found ? $found : false;
+        $notes = array('version' => ltrim($data['tag_name'], 'v'), 'notes' => isset($data['body']) ? (string) $data['body'] : '');
+        set_site_transient(self::NOTES, $notes, 10 * MINUTE_IN_SECONDS);
+        return $notes;
     }
 }
