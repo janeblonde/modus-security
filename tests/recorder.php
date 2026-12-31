@@ -69,8 +69,9 @@ if ($apache) {
     file_put_contents('/tmp/override.conf', $allow);
     exec('sudo /usr/local/bin/reload-apache');
 }
-file_put_contents('/tmp/other.php', "<?php\n");
-file_put_contents($file, ($apache ? 'php_value auto_prepend_file /tmp/other.php' : 'auto_prepend_file = /tmp/other.php') . "\n" . $before);
+// Not in /tmp, because Apache has its own.
+file_put_contents('/var/www/other.php', "<?php\n");
+file_put_contents($file, ($apache ? 'php_value auto_prepend_file /var/www/other.php' : 'auto_prepend_file = /var/www/other.php') . "\n" . $before);
 $settle();
 $mine   = $content();
 $result = Recorder::switch_on();
@@ -86,6 +87,7 @@ unlink($breaker);
 $ok('taken out again if the site breaks', is_wp_error($result) && strpos($result->get_error_message(), 'taken out') !== false && $content() === $before && !Recorder::is_on(), array($result, $content()));
 $settle();
 $ok('and the site still loads', $get('/') === 200);
+$ok('failed attempts leave no log', !glob(WP_CONTENT_DIR . '/modus-recorder/log-*'));
 
 $plain = microtime(true);
 for ($i = 0; $i < 40; $i++) {
@@ -117,7 +119,8 @@ $codes = array(
     $get('/wp-login.php?action=rp&key=PRIVATE-KEY&login=PRIVATE-LOGIN', array('headers' => array('Referer' => home_url('/?reset_token=PRIVATE-TOKEN&page=2')))),
     $get('/?email=someone@PRIVATE.test&keyword=shoes&author=1&x=someone%40PRIVATE.test'),
 );
-$ok('pages answer as before', $codes === array(200, 404, 202, 200, 500, 200, 500, 200, $codes[8], 200), $codes);
+// The sign-in page has moved to its private address, and WordPress tidies the last address.
+$ok('pages answer as before', $codes === array(200, 404, 202, 200, 500, 200, 500, 302, 302, 301), $codes);
 
 $down = true;
 Recorder::run();
@@ -150,7 +153,7 @@ foreach (array('planted', 'early', 'fatal', 'warns', 'memory') as $name) {
 }
 for ($i = 0; $i < 60 && Scanner::step() !== true; $i++);
 $found = array_filter(array_column(Scanner::results()['found'], 'path'), function ($path) {
-    return strpos($path, 'modus-recorder') !== false || strpos($path, '.htaccess') !== false || strpos($path, '.user.ini') !== false;
+    return strpos($path, 'modus-recorder') !== false || $path === '.htaccess' || $path === '.user.ini';
 });
 $ok('file scan does not mistake it for a hack', !$found, Scanner::results()['found']);
 

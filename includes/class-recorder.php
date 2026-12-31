@@ -122,7 +122,7 @@ class Recorder {
             }
         }
         if ($rule === '') {
-            self::stub();
+            self::give_up($state['log']);
             return new WP_Error('modus_recorder', __('Nothing was changed. This server does not let a site record its own requests. Ask the host for its access and error logs instead.', 'modus-security'));
         }
 
@@ -133,13 +133,13 @@ class Recorder {
         $loads = self::probe('', true);
         if ($before === false || !self::write($file, self::rule($rule) . self::without_rule((string) $before))) {
             self::restore($file, $before);
-            self::stub();
+            self::give_up($state['log']);
             return new WP_Error('modus_recorder', __('WordPress is not allowed to change its own folder, so nothing was changed.', 'modus-security'));
         }
         $after = self::probe('', !is_wp_error($loads));
         if (is_wp_error($after) || $after['recorder'] !== MODUS_SECURITY_VERSION || Remote::is_broken($health)) {
             self::restore($file, $before);
-            self::stub();
+            self::give_up($state['log']);
             return new WP_Error('modus_recorder', __('Nothing was changed. The site did not load properly with the recorder, so it was taken out again.', 'modus-security'));
         }
 
@@ -238,6 +238,14 @@ class Recorder {
         self::write(self::folder() . '/.htaccess', "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n");
         $code = self::recorder_code($log);
         return (is_file(self::file()) && file_get_contents(self::file()) === $code) || self::write(self::file(), $code);
+    }
+
+    /** Leave nothing recording after a failed attempt. A repair that fails keeps the logs it already had. */
+    private static function give_up($log) {
+        self::stub();
+        if (!self::is_on()) {
+            @unlink(self::folder() . '/log-' . $log . '.php');
+        }
     }
 
     private static function stub() {
