@@ -3,6 +3,7 @@
 use ModusSecurity\Hardening;
 use ModusSecurity\Logger;
 use ModusSecurity\Monitor;
+use ModusSecurity\Remote;
 
 $failed = 0;
 $ok     = function ($name, $pass, $extra = '') use (&$failed) {
@@ -69,7 +70,7 @@ $ask = function ($time, $signing_key) {
     add_filter('wp_die_ajax_handler', $die);
     ob_start();
     try {
-        Monitor::answer_refresh();
+        Remote::answer();
     } catch (Exception $e) {
         unset($e);
     }
@@ -90,7 +91,7 @@ $ok('refresh says when the report fails', $ask($now + 1, $key) === '{"ok":false}
 $reply = array(200, '{"ok":true}');
 Monitor::run();
 $_POST = array('modus_refresh' => array('x'), 'modus_signature' => array());
-Monitor::answer_refresh();
+Remote::answer();
 $_POST = array();
 $ok('odd refresh ignored', true);
 

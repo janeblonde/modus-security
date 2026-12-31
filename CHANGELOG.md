@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- The WP Sitters dashboard can install plugin and theme updates on a connected site. Only updates that WordPress offers on that site can be installed. If a new version stops the site from loading, the old one is put back (WordPress 6.6 or later). Switch this off under Settings > Modus Security.
+- Refresh in the dashboard also looks for new updates, including from makers of paid plugins.
+
 ## 1.5.0
 
 - The WP Sitters dashboard can ask a connected site to report straight away. Each request is signed, and it cannot change anything on the site.

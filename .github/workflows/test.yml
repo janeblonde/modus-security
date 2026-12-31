@@ -65,6 +65,29 @@ jobs:
             echo "::error::$(grep -v '^ok' /tmp/result.txt | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
             exit 1
           }
+      - name: Test updates from the dashboard
+        run: |
+          set -o pipefail
+          W="sudo -u www-data wp --path=/var/www/wp"
+          P=/var/www/wp/wp-content
+          # Two versions of a plugin that work and one that breaks the site.
+          for v in 1.0 1.1 1.2; do
+            mkdir -p "/tmp/demo-$v/demo-plugin"
+            printf '<?php\n/* Plugin Name: Demo\nVersion: %s */\n' "$v" > "/tmp/demo-$v/demo-plugin/demo-plugin.php"
+          done
+          echo 'throw new Exception("broken on purpose");' >> /tmp/demo-1.2/demo-plugin/demo-plugin.php
+          for v in 1.1 1.2; do (cd "/tmp/demo-$v" && zip -qr "/tmp/demo-$v.zip" demo-plugin); sudo cp "/tmp/demo-$v.zip" /var/www/; done
+          sudo cp -r /tmp/demo-1.0/demo-plugin $P/plugins/ && sudo chown -R www-data $P/plugins/demo-plugin
+          $W plugin activate demo-plugin
+          $W theme install twentytwentyfour --version=1.0 --force --quiet
+          sudo -u www-data mkdir -p $P/mu-plugins
+          sudo cp tests/remote-helper.php $P/mu-plugins/remote-helper.php
+          sudo cp tests/remote.php /var/www/remote.php
+          sudo -u www-data wp --path=/var/www/wp eval-file /var/www/remote.php 2>&1 | tee /tmp/result.txt || {
+            echo "::error::$(grep -v '^ok' /tmp/result.txt | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          }
+          sudo rm $P/mu-plugins/remote-helper.php
       - name: Test Sucuri's file editor setting
         run: |
           W="sudo -u www-data wp --path=/var/www/wp"

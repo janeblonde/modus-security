@@ -158,6 +158,7 @@ class Logger {
             '2fa_locked'    => __('2FA lockout', 'modus-security'),
             'hardening_on'  => __('Hardening switched on', 'modus-security'),
             'hardening_off' => __('Hardening switched off', 'modus-security'),
+            'remote_update' => __('Update from the dashboard', 'modus-security'),
         );
         return isset($labels[$event]) ? $labels[$event] : $event;
     }

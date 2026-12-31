@@ -130,6 +130,13 @@ class Admin {
                             ?></p>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Dashboard updates', 'modus-security'); ?></th>
+                        <td>
+                            <?php self::checkbox('remote_updates', __('Let the WP Sitters dashboard install plugin and theme updates on this site', 'modus-security')); ?>
+                            <p class="description"><?php esc_html_e('Only works once the site is connected below. Only updates that WordPress already offers here can be installed.', 'modus-security'); ?></p>
+                        </td>
+                    </tr>
                 </table>
                 <?php submit_button(); ?>
             </form>
@@ -186,7 +193,7 @@ class Admin {
                     <button type="submit" class="button" name="change" value="connect"><?php esc_html_e('Connect', 'modus-security'); ?></button>
                 </p>
             <?php endif; ?>
-            <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress and PHP versions, its plugins and themes, and any updates waiting. The dashboard can ask for a report early, but it cannot change anything on this site.', 'modus-security'); ?></p>
+            <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress and PHP versions, its plugins and themes, and any updates waiting. The dashboard can ask for a report early. It can also install updates that WordPress offers here, unless you switch that off above. It cannot change anything else.', 'modus-security'); ?></p>
         </form>
         <?php
     }

@@ -11,8 +11,8 @@ if (!defined('ABSPATH')) {
  * Sends reports to the WP Sitters dashboard, once an administrator has pasted
  * a connection key. Without a key nothing is sent.
  *
- * Nothing in the dashboard's reply is acted on. The dashboard can ask for a
- * report early, and that is all it can ask, so it cannot change this site.
+ * Nothing in the dashboard's reply is acted on. What the dashboard can ask for
+ * is in class-remote.php.
  */
 class Monitor {
 
@@ -32,7 +32,7 @@ class Monitor {
                 wp_schedule_event(time() + HOUR_IN_SECONDS, 'hourly', self::CRON_HOOK);
             }
             add_action('modus_security_event', array(__CLASS__, 'report_soon'));
-            add_action('init', array(__CLASS__, 'answer_refresh'), 0);
+            Remote::init();
         } elseif ($next) {
             self::unschedule();
         }
@@ -51,10 +51,15 @@ class Monitor {
         return (string) get_option(self::OPTION_KEY, '');
     }
 
-    /** @return array last_id: last log entry sent. last_ok: time of the last report. error: latest failure, if any. refreshed: time on the last refresh request. */
+    /** Signs requests from the dashboard, which stores this hash and not the key. */
+    public static function signing_key() {
+        return hash('sha256', self::key());
+    }
+
+    /** @return array last_id: last log entry sent. last_ok: time of the last report. error: latest failure, if any. */
     public static function status() {
         $status = get_option(self::OPTION, array());
-        return array_merge(array('last_id' => 0, 'last_ok' => 0, 'error' => '', 'refreshed' => 0), is_array($status) ? $status : array());
+        return array_merge(array('last_id' => 0, 'last_ok' => 0, 'error' => ''), is_array($status) ? $status : array());
     }
 
     /**
@@ -79,6 +84,7 @@ class Monitor {
     public static function disconnect() {
         delete_option(self::OPTION_KEY);
         delete_option(self::OPTION);
+        delete_option(Remote::OPTION_TIME);
         self::unschedule();
     }
 
@@ -87,32 +93,6 @@ class Monitor {
         if (!wp_next_scheduled(self::SOON_HOOK)) {
             wp_schedule_single_event(time() + MINUTE_IN_SECONDS, self::SOON_HOOK);
         }
-    }
-
-    /** Is this a refresh request from the dashboard? Each one is signed, recent, and works once. */
-    private static function is_refresh(array $post) {
-        if (!isset($post['modus_refresh'], $post['modus_signature']) || !is_string($post['modus_refresh']) || !is_string($post['modus_signature']) || !preg_match('/^[0-9]{10}$/D', $post['modus_refresh'])) {
-            return false;
-        }
-        $time = (int) $post['modus_refresh'];
-        // The dashboard holds only a hash of the key, so that is what signs the request.
-        return hash_equals(hash_hmac('sha256', 'refresh|' . $time, hash('sha256', self::key())), $post['modus_signature'])
-            && abs(time() - $time) <= 5 * MINUTE_IN_SECONDS
-            && $time > self::status()['refreshed'];
-    }
-
-    /** Send a report at once when the dashboard asks. Any other request carries on as normal. */
-    public static function answer_refresh() {
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the request is signed instead.
-        $post = wp_unslash($_POST);
-        if (!self::is_refresh($post)) {
-            return;
-        }
-        $status              = self::status();
-        $status['refreshed'] = (int) $post['modus_refresh'];
-        update_option(self::OPTION, $status, false);
-        nocache_headers();
-        wp_send_json(array('ok' => self::run() === true));
     }
 
     /** @return true|WP_Error */
@@ -210,6 +190,8 @@ class Monitor {
             'url'          => home_url('/'),
             'wp'           => $wp_version,
             'php'          => PHP_VERSION,
+            'endpoint'     => Remote::endpoint(),
+            'blocked'      => Remote::blocked(),
             'disabled'     => defined('MODUS_SECURITY_DISABLE') && MODUS_SECURITY_DISABLE,
             'legacy_login' => Migration::legacy_login_active(),
             'settings'     => $settings,
@@ -234,6 +216,11 @@ class Monitor {
         return Hardening::is_unconfirmed($name) ? 'unconfirmed' : 'on';
     }
 
+    /** Does its author say that its updates do not come from WordPress.org? */
+    private static function elsewhere($update_uri) {
+        return $update_uri !== '' && !preg_match('~^(https?://)?(www\.)?(wordpress\.org|w\.org)/~i', $update_uri);
+    }
+
     /** @return array Installed plugins, installed themes, and the updates WordPress already knows about. */
     private static function software() {
         global $wp_version;
@@ -253,10 +240,10 @@ class Monitor {
         $found   = get_site_transient('update_plugins');
         foreach (get_plugins() as $file => $plugin) {
             $active    = is_plugin_active($file);
-            $plugins[] = array('name' => $plugin['Name'], 'version' => $plugin['Version'], 'active' => $active, 'status' => $active ? 'active' : 'inactive');
+            $plugins[] = array('name' => $plugin['Name'], 'version' => $plugin['Version'], 'active' => $active, 'status' => $active ? 'active' : 'inactive', 'item' => $file, 'elsewhere' => self::elsewhere(isset($plugin['UpdateURI']) ? $plugin['UpdateURI'] : ''));
             $new       = isset($found->response[$file]->new_version) ? $found->response[$file]->new_version : '';
             if ($new !== '' && version_compare($new, $plugin['Version'], '>')) {
-                $updates[] = array('type' => 'Plugin', 'name' => $plugin['Name'], 'from' => $plugin['Version'], 'to' => $new);
+                $updates[] = array('type' => 'Plugin', 'item' => $file, 'name' => $plugin['Name'], 'from' => $plugin['Version'], 'to' => $new);
             }
         }
 
@@ -274,10 +261,10 @@ class Monitor {
             } elseif ($slug === get_template()) {
                 $status = 'parent';
             }
-            $themes[] = array('name' => $theme->get('Name'), 'version' => $theme->get('Version'), 'status' => $status);
+            $themes[] = array('name' => $theme->get('Name'), 'version' => $theme->get('Version'), 'status' => $status, 'item' => $slug, 'elsewhere' => self::elsewhere((string) $theme->get('UpdateURI')));
             $new = isset($found->response[$slug]['new_version']) ? $found->response[$slug]['new_version'] : '';
             if ($new !== '' && version_compare($new, $theme->get('Version'), '>')) {
-                $updates[] = array('type' => 'Theme', 'name' => $theme->get('Name'), 'from' => $theme->get('Version'), 'to' => $new);
+                $updates[] = array('type' => 'Theme', 'item' => $slug, 'name' => $theme->get('Name'), 'from' => $theme->get('Version'), 'to' => $new);
             }
         }
         return array($plugins, $themes, $updates);
