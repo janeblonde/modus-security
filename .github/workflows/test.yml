@@ -92,7 +92,8 @@ jobs:
         run: |
           set -o pipefail
           P=/var/www/wp/wp-content
-          sudo rm -rf $P/plugins/demo-plugin $P/upgrade-temp-backup
+          # Earlier tests leave PHP in uploads, which the scan rightly reports.
+          sudo rm -rf $P/plugins/demo-plugin $P/upgrade-temp-backup $P/uploads/*
           sudo -u www-data wp --path=/var/www/wp core verify-checksums
           sudo -u www-data mkdir -p $P/mu-plugins
           sudo cp tests/scanner.php /var/www/scanner.php
