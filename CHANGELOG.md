@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- The file scan finds code that steals passwords at login, code that saves what a visitor sends and then runs it, and disguised server commands. The first two were found on a real hacked site.
+
 ## 1.8.0
 
 - Can keep access and error logs for the site and send them to the WP Sitters dashboard every few minutes, so they survive if the site is hacked. It also notes PHP files that are opened without WordPress. Off until you switch it on under Settings > Modus Security, and only for connected sites. It tests itself first and takes itself out again if the site doesn't load.

