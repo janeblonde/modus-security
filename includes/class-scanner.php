@@ -676,7 +676,7 @@ class Scanner {
         }
         // Writes what a visitor sent to a file, then runs that file.
         if (preg_match('/\$_(?:GET|POST|REQUEST|COOKIE)\b/', $code)
-            && preg_match('/(?:file_put_contents|fopen)\s*\(\s*(\$\w+)\s*,.{0,300}?\b(?:include|require)(?:_once)?[\s(@]*\1\s*\)?\s*;/is', $code)
+            && preg_match('/(?:file_put_contents\s*\(\s*|fopen\s*\(\s*(?=\$\w+\s*,\s*[\'"][waxc]))(\$\w+)\s*,.{0,300}?\b(?:include|require)(?:_once)?[\s(@]*\1\s*\)?\s*;/is', $code)
             && preg_match('/hex2bin|base64_decode|gzinflate|gzuncompress|str_rot13|chr\s*\(\s*\d+\s*\)\s*\.|tempnam/i', $code)) {
             return 'visitor';
         }
