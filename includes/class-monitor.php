@@ -199,6 +199,7 @@ class Monitor {
             'updates'      => $updates,
             'plugins'      => $plugins,
             'themes'       => $themes,
+            'scan'         => Scanner::summary(),
         );
     }
 
@@ -217,7 +218,7 @@ class Monitor {
     }
 
     /** Does its author say that its updates do not come from WordPress.org? */
-    private static function elsewhere($update_uri) {
+    public static function elsewhere($update_uri) {
         return $update_uri !== '' && !preg_match('~^(https?://)?(www\.)?(wordpress\.org|w\.org)/~i', $update_uri);
     }
 

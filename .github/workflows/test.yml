@@ -88,6 +88,19 @@ jobs:
             exit 1
           }
           sudo rm $P/mu-plugins/remote-helper.php
+      - name: Test the file scan
+        run: |
+          set -o pipefail
+          P=/var/www/wp/wp-content
+          sudo rm -rf $P/plugins/demo-plugin $P/upgrade-temp-backup
+          sudo -u www-data wp --path=/var/www/wp core verify-checksums
+          sudo -u www-data mkdir -p $P/mu-plugins
+          sudo cp tests/scanner.php /var/www/scanner.php
+          sudo -u www-data wp --path=/var/www/wp eval-file /var/www/scanner.php 2>&1 | tee /tmp/result.txt || {
+            echo "::error::$(grep -v '^ok' /tmp/result.txt | tail -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          }
+          echo "::notice::$(grep '^first scan' /tmp/result.txt)"
       - name: Test Sucuri's file editor setting
         run: |
           W="sudo -u www-data wp --path=/var/www/wp"

@@ -8,8 +8,8 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Answers requests from the WP Sitters dashboard. There are two: send a report
- * now, and install an update. An update is installed only if WordPress itself
+ * Answers requests from the WP Sitters dashboard. There are three: send a
+ * report now, scan the files, and install an update. An update is installed only if WordPress itself
  * offers it on this site, from its usual source, so the dashboard can never
  * choose what code is installed.
  */
@@ -41,19 +41,29 @@ class Remote {
     public static function answer() {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the request is signed instead.
         $post = wp_unslash($_POST);
-        foreach (array('modus_refresh' => 'refresh', 'modus_update' => 'update') as $field => $request) {
+        foreach (array('modus_refresh' => 'refresh', 'modus_scan' => 'scan', 'modus_update' => 'update') as $field => $request) {
             if (!isset($post[$field])) {
                 continue;
             }
             $type = isset($post['modus_type']) && is_string($post['modus_type']) ? $post['modus_type'] : '';
             $item = isset($post['modus_item']) && is_string($post['modus_item']) ? $post['modus_item'] : '';
-            if (!self::accept($post[$field], isset($post['modus_signature']) ? $post['modus_signature'] : '', $request === 'update' ? "update|%d|$type|$item" : 'refresh|%d')) {
+            if (!self::accept($post[$field], isset($post['modus_signature']) ? $post['modus_signature'] : '', $request === 'update' ? "update|%d|$type|$item" : $request . '|%d')) {
                 return;
             }
             nocache_headers();
             if ($request === 'refresh') {
                 Update_Checker::run();
                 wp_send_json(array('ok' => Monitor::run() === true));
+            }
+            if ($request === 'scan') {
+                if (!Scanner::is_on()) {
+                    wp_send_json(array('ok' => false, 'error' => 'off'));
+                }
+                // The dashboard asks again until it is done.
+                ob_start();
+                $done = Scanner::step();
+                ob_end_clean();
+                wp_send_json(array('ok' => true, 'done' => $done === true, 'busy' => $done === null));
             }
             $result = self::update($type, $item);
             wp_send_json(is_wp_error($result)

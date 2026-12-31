@@ -8,6 +8,7 @@ A WordPress plugin that protects logins and keeps a record of what happened.
 - **REST API control.** Visitors who are not logged in are blocked from the whole REST API, or only from the user list.
 - **Hardening.** Optional switches to block PHP in folders where it shouldn't run, turn off the file editor and XML-RPC, and hide the WordPress version.
 - **Hourly update checks.** WordPress, plugin and theme updates show up within about an hour instead of 12.
+- **File scan.** Checks the site's files every day for signs of a hack.
 - **Dashboard reports.** Optional. Sends the log, versions and waiting updates to the WP Sitters dashboard.
 - **Security log.** Logins, failures, lockouts and 2FA changes, under Tools > Security Log.
 
@@ -41,6 +42,20 @@ Each option shows Yes, No or Set by Sucuri. Where Sucuri already provides the pr
 
 If a plugin stops working after you block PHP in wp-content, add the file it needs to the allowed list.
 
+## File scan
+
+The scan runs once a day, and when you choose "Scan now" under Settings > Modus Security. It reports:
+
+- WordPress files, and files of plugins from WordPress.org, that differ from the originals, using the fingerprints WordPress.org publishes
+- PHP files that don't belong in WordPress's own folders or in those plugins
+- PHP files in uploads, unless they do nothing
+- paid plugins, themes, must-use plugins and `wp-config.php` that changed without an update. The first scan records how they are, so it can't tell if they had been changed before that.
+- code typical of hacks, such as disguised code or commands taken from a visitor
+
+It only looks, and never changes or deletes a file. Some results have an ordinary reason, so check before deleting anything. A clean result is a good sign but not proof: the scan doesn't look in the database, and someone in full control of a site could tamper with the scan itself.
+
+It runs in short steps in the background, so on a quiet site it can take a while to finish.
+
 ## WP Sitters dashboard
 
 This is off until you connect the site, and it needs a connection key from the owner of the dashboard. Paste the key under Settings > Modus Security and choose Connect.
@@ -50,10 +65,12 @@ A connected site reports every hour, and within a few minutes of a security even
 - the security log, including usernames and IP addresses
 - which Modus Security features are on
 - WordPress and PHP versions, installed plugins and themes, and any updates waiting
+- the results of the file scan: file names, reasons and fingerprints, but never file contents
 
-Reports go over HTTPS. The dashboard can ask the site for two things, and each request is signed:
+Reports go over HTTPS. The dashboard can ask the site for three things, and each request is signed:
 
 - **Refresh:** look for updates and report straight away.
+- **Scan:** run the file scan now.
 - **Update:** install a plugin or theme update. The site installs it only if WordPress already offers it there, from its usual source. If the new version stops the site from loading, the old one is put back (WordPress 6.6 or later). Untick "Dashboard updates" on the settings page to refuse these.
 
 It cannot log in to the site or change anything else on it. Disconnect at any time on the same page.

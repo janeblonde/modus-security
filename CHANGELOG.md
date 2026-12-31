@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+- Scans the site's files every day for signs of a hack, and when you choose "Scan now". WordPress and plugins from WordPress.org are compared with the fingerprints WordPress.org publishes. Paid plugins, themes and must-use plugins are checked for changes that did not come with an update. PHP files in uploads and code typical of hacks are reported wherever they are found.
+- The scan only looks. It never changes or deletes a file. Results are under Settings > Modus Security, where you can also switch it off, and in the WP Sitters dashboard if the site is connected. File contents are never sent.
+
 ## 1.6.0
 
 - The WP Sitters dashboard can install plugin and theme updates on a connected site. Only updates that WordPress offers on that site can be installed. If a new version stops the site from loading, the old one is put back (WordPress 6.6 or later). Switch this off under Settings > Modus Security.

@@ -17,6 +17,7 @@ class Admin {
 
         add_action('admin_post_modus_security_hardening', array(__CLASS__, 'save_hardening'));
         add_action('admin_post_modus_security_monitor', array(__CLASS__, 'save_monitor'));
+        add_action('admin_post_modus_security_scan_now', array(__CLASS__, 'scan_now'));
 
         add_action('show_user_profile', array(__CLASS__, 'profile_fields'));
         add_action('edit_user_profile', array(__CLASS__, 'profile_fields'));
@@ -137,10 +138,18 @@ class Admin {
                             <p class="description"><?php esc_html_e('Only works once the site is connected below. Only updates that WordPress already offers here can be installed.', 'modus-security'); ?></p>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('File scan', 'modus-security'); ?></th>
+                        <td>
+                            <?php self::checkbox('file_scan', __('Check the site\'s files for signs of a hack every day', 'modus-security')); ?>
+                            <p class="description"><?php esc_html_e('It only looks. It never changes or deletes a file.', 'modus-security'); ?></p>
+                        </td>
+                    </tr>
                 </table>
                 <?php submit_button(); ?>
             </form>
             <?php self::monitor_section(); ?>
+            <?php self::scan_section(); ?>
             <?php self::hardening_section(); ?>
         </div>
         <?php
@@ -193,9 +202,60 @@ class Admin {
                     <button type="submit" class="button" name="change" value="connect"><?php esc_html_e('Connect', 'modus-security'); ?></button>
                 </p>
             <?php endif; ?>
-            <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress and PHP versions, its plugins and themes, and any updates waiting. The dashboard can ask for a report early. It can also install updates that WordPress offers here, unless you switch that off above. It cannot change anything else.', 'modus-security'); ?></p>
+            <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress and PHP versions, its plugins and themes, any updates waiting, and the names of files the file scan found. File contents are never sent. The dashboard can ask for a report or a file scan early. It can also install updates that WordPress offers here, unless you switch that off above. It cannot change anything else.', 'modus-security'); ?></p>
         </form>
         <?php
+    }
+
+    private static function scan_section() {
+        if (!Scanner::is_on()) {
+            return;
+        }
+        $results = Scanner::results();
+        ?>
+        <h2 id="scan"><?php esc_html_e('File scan', 'modus-security'); ?></h2>
+        <?php self::show_notice('scan'); ?>
+        <p><?php
+            if (Scanner::is_running()) {
+                esc_html_e('A scan is running. It carries on in the background as the site gets visits.', 'modus-security');
+            } elseif (!$results['time']) {
+                esc_html_e('Not scanned yet.', 'modus-security');
+            } else {
+                /* translators: 1: a length of time, such as "20 minutes", 2: number of files */
+                echo esc_html(sprintf(__('Last scan %1$s ago: %2$s files checked.', 'modus-security'), human_time_diff($results['time']), number_format_i18n($results['files']))) . ' ';
+                /* translators: %s: number of files */
+                echo esc_html($results['total'] ? sprintf(_n('%s to look at.', '%s to look at.', $results['total'], 'modus-security'), number_format_i18n($results['total'])) : __('Nothing suspicious found.', 'modus-security'));
+                if (!$results['core']) {
+                    echo ' ' . esc_html__('WordPress itself could not be checked, because WordPress.org gave no fingerprints for it.', 'modus-security');
+                }
+            }
+        ?></p>
+        <?php if ($results['found']) : ?>
+            <table class="widefat striped" style="max-width:1000px;">
+                <thead><tr><th><?php esc_html_e('File', 'modus-security'); ?></th><th><?php esc_html_e('Why', 'modus-security'); ?></th><th><?php esc_html_e('Last changed', 'modus-security'); ?></th></tr></thead>
+                <tbody>
+                <?php foreach ($results['found'] as $item) : ?>
+                    <tr><td><code style="word-break:break-all;"><?php echo esc_html($item['path']); ?></code></td><td><?php echo Scanner::is_serious($item) ? '<strong>' . esc_html(Scanner::describe($item)) . '</strong>' : esc_html(Scanner::describe($item)); ?></td><td><?php echo $item['time'] ? esc_html(wp_date(get_option('date_format'), $item['time'])) : ''; ?></td></tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <p class="description"><?php esc_html_e('Some of these can have an ordinary reason, so check before deleting anything. The ones in bold matter most.', 'modus-security'); ?></p>
+        <?php endif; ?>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+            <input type="hidden" name="action" value="modus_security_scan_now" />
+            <?php wp_nonce_field('modus_security_scan_now'); ?>
+            <p><button type="submit" class="button"><?php esc_html_e('Scan now', 'modus-security'); ?></button></p>
+        </form>
+        <?php
+    }
+
+    public static function scan_now() {
+        check_admin_referer('modus_security_scan_now');
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You cannot change this setting.', 'modus-security'), '', array('response' => 403));
+        }
+        $done = Scanner::is_on() ? Scanner::step() : null;
+        self::finish('scan', true, $done ? __('Scan finished.', 'modus-security') : __('The scan has started and will carry on in the background. Come back in a few minutes.', 'modus-security'));
     }
 
     public static function save_monitor() {

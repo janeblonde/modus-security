@@ -20,6 +20,7 @@ class Settings {
             'rest_mode'          => 'all', // 'all' or 'users'
             'hourly_updates'     => 1,
             'remote_updates'     => 1,
+            'file_scan'          => 1,
         );
     }
 
@@ -41,7 +42,7 @@ class Settings {
     public static function sanitize($input) {
         $input = is_array($input) ? $input : array();
         $clean = array();
-        foreach (array('two_factor_enabled', 'lockout_enabled', 'login_url_enabled', 'rest_enabled', 'hourly_updates', 'remote_updates') as $key) {
+        foreach (array('two_factor_enabled', 'lockout_enabled', 'login_url_enabled', 'rest_enabled', 'hourly_updates', 'remote_updates', 'file_scan') as $key) {
             $clean[$key] = empty($input[$key]) ? 0 : 1;
         }
         $clean['rest_mode'] = (isset($input['rest_mode']) && $input['rest_mode'] === 'users') ? 'users' : 'all';
