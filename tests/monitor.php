@@ -34,6 +34,17 @@ $ok('sends the key and address', $sent[0]['key'] === $key && $sent[0]['url'] ===
 $ok('sends existing log entries', count($sent[0]['events']) === 1 && $sent[0]['events'][0]['user'] === 'before', $sent[0]['events']);
 $ok('sends versions', $sent[0]['wp'] === get_bloginfo('version') && $sent[0]['version'] === MODUS_SECURITY_VERSION && count($sent[0]['plugins']) >= 1);
 $ok('sends settings and hardening', $sent[0]['settings']['two_factor_enabled'] === true && $sent[0]['hardening']['xmlrpc'] === 'on', $sent[0]);
+$statuses = array_column($sent[0]['themes'], 'status', 'name');
+$ok('sends every theme and which is active', count($sent[0]['themes']) === count(wp_get_themes()) && $statuses[wp_get_theme()->get('Name')] === 'active' && count(array_keys($statuses, 'active', true)) === 1, $sent[0]['themes']);
+$statuses = array_column($sent[0]['plugins'], 'status', 'name');
+$ok('sends plugin status', $statuses['Modus Security'] === 'active' && in_array('inactive', $statuses, true), $sent[0]['plugins']);
+wp_mkdir_p(WPMU_PLUGIN_DIR);
+$mu = WPMU_PLUGIN_DIR . '/modus-test-only.php';
+file_put_contents($mu, "<?php\n/* Plugin Name: Always on */\n");
+$sent = array();
+Monitor::run();
+unlink($mu);
+$ok('sends must-use plugins', array_column($sent[0]['plugins'], 'status', 'name')['Always on'] === 'must_use', $sent[0]['plugins']);
 Monitor::init();
 $ok('hourly task scheduled', wp_get_schedule(Monitor::CRON_HOOK) === 'hourly');
 

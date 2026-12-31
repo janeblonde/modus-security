@@ -177,7 +177,7 @@ class Monitor {
         foreach (array_keys(Hardening::options()) as $name) {
             $hardening[$name] = self::hardening($name);
         }
-        list($plugins, $updates) = self::software();
+        list($plugins, $themes, $updates) = self::software();
         return array(
             'version'      => MODUS_SECURITY_VERSION,
             'url'          => home_url('/'),
@@ -189,6 +189,7 @@ class Monitor {
             'hardening'    => $hardening,
             'updates'      => $updates,
             'plugins'      => $plugins,
+            'themes'       => $themes,
         );
     }
 
@@ -206,7 +207,7 @@ class Monitor {
         return Hardening::is_unconfirmed($name) ? 'unconfirmed' : 'on';
     }
 
-    /** @return array Installed plugins, and the updates WordPress already knows about. */
+    /** @return array Installed plugins, installed themes, and the updates WordPress already knows about. */
     private static function software() {
         global $wp_version;
         if (!function_exists('get_plugins')) {
@@ -224,20 +225,34 @@ class Monitor {
         $plugins = array();
         $found   = get_site_transient('update_plugins');
         foreach (get_plugins() as $file => $plugin) {
-            $plugins[] = array('name' => $plugin['Name'], 'version' => $plugin['Version'], 'active' => is_plugin_active($file));
+            $active    = is_plugin_active($file);
+            $plugins[] = array('name' => $plugin['Name'], 'version' => $plugin['Version'], 'active' => $active, 'status' => $active ? 'active' : 'inactive');
             $new       = isset($found->response[$file]->new_version) ? $found->response[$file]->new_version : '';
             if ($new !== '' && version_compare($new, $plugin['Version'], '>')) {
                 $updates[] = array('type' => 'Plugin', 'name' => $plugin['Name'], 'from' => $plugin['Version'], 'to' => $new);
             }
         }
 
-        $found = get_site_transient('update_themes');
+        // These always run, and WordPress does not check them for updates.
+        foreach (get_mu_plugins() as $plugin) {
+            $plugins[] = array('name' => $plugin['Name'], 'version' => $plugin['Version'], 'active' => true, 'status' => 'must_use');
+        }
+
+        $themes = array();
+        $found  = get_site_transient('update_themes');
         foreach (wp_get_themes() as $slug => $theme) {
+            $status = 'inactive';
+            if ($slug === get_stylesheet()) {
+                $status = 'active';
+            } elseif ($slug === get_template()) {
+                $status = 'parent';
+            }
+            $themes[] = array('name' => $theme->get('Name'), 'version' => $theme->get('Version'), 'status' => $status);
             $new = isset($found->response[$slug]['new_version']) ? $found->response[$slug]['new_version'] : '';
             if ($new !== '' && version_compare($new, $theme->get('Version'), '>')) {
                 $updates[] = array('type' => 'Theme', 'name' => $theme->get('Name'), 'from' => $theme->get('Version'), 'to' => $new);
             }
         }
-        return array($plugins, $updates);
+        return array($plugins, $themes, $updates);
     }
 }

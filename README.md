@@ -49,7 +49,7 @@ A connected site reports every hour, and within a few minutes of a security even
 
 - the security log, including usernames and IP addresses
 - which Modus Security features are on
-- WordPress, PHP and plugin versions, and any updates waiting
+- WordPress and PHP versions, installed plugins and themes, and any updates waiting
 
 Reports go one way over HTTPS. The dashboard cannot log in to the site or change anything on it. Disconnect at any time on the same page.
 

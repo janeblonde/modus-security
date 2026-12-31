@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Dashboard reports list every installed theme and must-use plugin, and whether each plugin and theme is active.
+
 ## 1.3.0
 
 - Can report to the WP Sitters dashboard, so several sites can be watched in one place. Nothing is sent until you paste a connection key under Settings > Modus Security.
