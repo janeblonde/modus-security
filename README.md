@@ -9,6 +9,7 @@ A WordPress plugin that protects logins and keeps a record of what happened.
 - **Hardening.** Optional switches to block PHP in folders where it shouldn't run, turn off the file editor and XML-RPC, and hide the WordPress version.
 - **Hourly update checks.** WordPress, plugin and theme updates show up within about an hour instead of 12.
 - **File scan.** Checks the site's files every day for signs of a hack.
+- **Access and error logs.** Optional. Records requests and PHP errors and keeps them in the WP Sitters dashboard.
 - **Dashboard reports.** Optional. Sends the log, versions and waiting updates to the WP Sitters dashboard.
 - **Security log.** Logins, failures, lockouts and 2FA changes, under Tools > Security Log.
 
@@ -74,6 +75,18 @@ Reports go over HTTPS. The dashboard can ask the site for three things, and each
 - **Update:** install a plugin or theme update. The site installs it only if WordPress already offers it there, from its usual source. If the new version stops the site from loading, the old one is put back (WordPress 6.6 or later). Untick "Dashboard updates" on the settings page to refuse these.
 
 It cannot log in to the site or change anything else on it. Disconnect at any time on the same page.
+
+## Access and error logs
+
+Off until you switch it on under Settings > Modus Security, on a connected site. It records every request that runs PHP, including files that are not part of WordPress, and PHP errors. The logs are sent to the dashboard every few minutes and kept there for 90 days, so someone who breaks into the site can't erase what has been sent.
+
+It notes the time, IP address, page address, response code, duration, browser and referring page. It never records form contents, cookies or passwords, and it removes reset keys, similar secrets and email addresses from page addresses. IP addresses are personal data, so mention the logs in the site's privacy policy.
+
+Things to know:
+
+- Images, other static files and cached pages don't run PHP, so they are not recorded. The host's own access log is still the most complete.
+- It uses PHP's `auto_prepend_file` setting, through `.htaccess` or `.user.ini` in the WordPress folder. If something else uses that setting, such as the Wordfence firewall, it changes nothing and says so.
+- **Switch it off before you copy or move the site to another server.** The setting names a file by its full path, and PHP fails on every page if that file isn't there. If a copy doesn't load, remove the "Modus Security recorder" lines from `.htaccess` or `.user.ini`.
 
 ## Locked out?
 

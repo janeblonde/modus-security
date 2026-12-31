@@ -51,6 +51,11 @@ class Monitor {
         return (string) get_option(self::OPTION_KEY, '');
     }
 
+    /** Proves to the dashboard which site is sending. */
+    public static function headers() {
+        return array('X-Modus-Key' => self::key());
+    }
+
     /** Signs requests from the dashboard, which stores this hash and not the key. */
     public static function signing_key() {
         return hash('sha256', self::key());
@@ -82,6 +87,8 @@ class Monitor {
     }
 
     public static function disconnect() {
+        // The logs have nowhere to go without the dashboard.
+        Recorder::switch_off();
         delete_option(self::OPTION_KEY);
         delete_option(self::OPTION);
         delete_option(Remote::OPTION_TIME);
@@ -148,7 +155,7 @@ class Monitor {
             'timeout'     => 15,
             'redirection' => 0,
             'user-agent'  => 'modus-security/' . MODUS_SECURITY_VERSION,
-            'headers'     => array('Content-Type' => 'application/json', 'X-Modus-Key' => self::key()),
+            'headers'     => array('Content-Type' => 'application/json') + self::headers(),
             'body'        => wp_json_encode($report, JSON_INVALID_UTF8_SUBSTITUTE),
         ));
         if (is_wp_error($response)) {
@@ -200,6 +207,7 @@ class Monitor {
             'plugins'      => $plugins,
             'themes'       => $themes,
             'scan'         => Scanner::summary(),
+            'recorder'     => Recorder::status(),
         );
     }
 

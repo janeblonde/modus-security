@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- Can keep access and error logs for the site and send them to the WP Sitters dashboard every few minutes, so they survive if the site is hacked. It also notes PHP files that are opened without WordPress. Off until you switch it on under Settings > Modus Security, and only for connected sites. It tests itself first and takes itself out again if the site doesn't load.
+- Form contents, cookies and passwords are never recorded. Reset keys and similar secrets are removed from page addresses.
+- The file scan no longer reports log files that quote an attack.
+
 ## 1.7.0
 
 - Scans the site's files every day for signs of a hack, and when you choose "Scan now". WordPress and plugins from WordPress.org are compared with the fingerprints WordPress.org publishes. Paid plugins, themes and must-use plugins are checked for changes that did not come with an update. PHP files in uploads and code typical of hacks are reported wherever they are found.

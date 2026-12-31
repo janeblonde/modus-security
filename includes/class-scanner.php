@@ -464,7 +464,8 @@ class Scanner {
     }
 
     private static function add_if_suspicious(array &$state, $path, $shown, $time) {
-        $reason = self::is_php(basename($path)) ? self::suspicious($path) : '';
+        // Logs kept in PHP files can quote an attack without being one.
+        $reason = self::is_php(basename($path)) && !self::is_inert($path) ? self::suspicious($path) : '';
         if ($reason !== '') {
             self::add($state, 'code', $shown, $reason, md5_file($path), $time);
         }
@@ -707,7 +708,7 @@ class Scanner {
     /** Server settings that run hidden code or send visitors from search engines elsewhere. */
     private static function suspicious_rules($text, $in_uploads) {
         $text = preg_replace('/^\s*[#;].*$/m', '', $text);
-        if (preg_match('/auto_(?:prepend|append)_file[\s=]+["\']?(?!none\b)([^"\'\s]+)/i', $text, $match) && basename($match[1]) !== 'wordfence-waf.php') {
+        if (preg_match('/auto_(?:prepend|append)_file[\s=]+["\']?(?!none\b)([^"\'\s]+)/i', $text, $match) && basename($match[1]) !== 'wordfence-waf.php' && wp_normalize_path($match[1]) !== Recorder::file()) {
             return 'prepend';
         }
         foreach (preg_split('/\R/', $text) as $line) {

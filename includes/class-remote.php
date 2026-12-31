@@ -53,6 +53,7 @@ class Remote {
             nocache_headers();
             if ($request === 'refresh') {
                 Update_Checker::run();
+                Recorder::run_soon();
                 wp_send_json(array('ok' => Monitor::run() === true));
             }
             if ($request === 'scan') {
@@ -205,7 +206,7 @@ class Remote {
     }
 
     /** Does the site load? One public page and one admin page: true, false, or null if it cannot be tested. */
-    private static function health() {
+    public static function health() {
         $health = array();
         foreach (array(home_url('/'), self::endpoint()) as $url) {
             $response = wp_remote_get(add_query_arg('modus_check', wp_generate_password(12, false), $url), array(
@@ -220,7 +221,7 @@ class Remote {
     }
 
     /** Only a page that loaded before and fails twice now counts. */
-    private static function is_broken(array $before) {
+    public static function is_broken(array $before) {
         foreach (array(0, 3) as $wait) {
             sleep($wait);
             $broken = false;

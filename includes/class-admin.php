@@ -17,6 +17,7 @@ class Admin {
 
         add_action('admin_post_modus_security_hardening', array(__CLASS__, 'save_hardening'));
         add_action('admin_post_modus_security_monitor', array(__CLASS__, 'save_monitor'));
+        add_action('admin_post_modus_security_recorder', array(__CLASS__, 'save_recorder'));
         add_action('admin_post_modus_security_scan_now', array(__CLASS__, 'scan_now'));
 
         add_action('show_user_profile', array(__CLASS__, 'profile_fields'));
@@ -149,6 +150,7 @@ class Admin {
                 <?php submit_button(); ?>
             </form>
             <?php self::monitor_section(); ?>
+            <?php self::recorder_section(); ?>
             <?php self::scan_section(); ?>
             <?php self::hardening_section(); ?>
         </div>
@@ -205,6 +207,55 @@ class Admin {
             <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress and PHP versions, its plugins and themes, any updates waiting, and the names of files the file scan found. File contents are never sent. The dashboard can ask for a report or a file scan early. It can also install updates that WordPress offers here, unless you switch that off above. It cannot change anything else.', 'modus-security'); ?></p>
         </form>
         <?php
+    }
+
+    private static function recorder_section() {
+        if (!Monitor::is_connected() || !is_main_site()) {
+            return;
+        }
+        $status = Recorder::status();
+        ?>
+        <h2 id="recorder"><?php esc_html_e('Access and error logs', 'modus-security'); ?></h2>
+        <?php self::show_notice('recorder'); ?>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+            <input type="hidden" name="action" value="modus_security_recorder" />
+            <?php wp_nonce_field('modus_security_recorder'); ?>
+            <p><?php
+                if ($status['state'] === 'off') {
+                    esc_html_e('Off.', 'modus-security');
+                } elseif ($status['state'] === 'missing') {
+                    esc_html_e('Stopped, because its setting has been removed from this site. Switch it on again to repair it.', 'modus-security');
+                } else {
+                    /* translators: %s: a length of time, such as "20 minutes" */
+                    echo esc_html($status['last_ok'] ? sprintf(__('On. Logs were last sent to the dashboard %s ago.', 'modus-security'), human_time_diff($status['last_ok'])) : __('On. The first logs will be sent within a few minutes.', 'modus-security'));
+                }
+            ?></p>
+            <?php if ($status['error'] !== '') : ?>
+                <p style="color:#b32d2e;"><?php echo esc_html($status['error']); ?></p>
+            <?php endif; ?>
+            <p>
+                <?php if ($status['state'] !== 'on') : ?>
+                    <button type="submit" class="button" name="change" value="on"><?php esc_html_e('Switch on', 'modus-security'); ?></button>
+                <?php endif; ?>
+                <?php if ($status['state'] !== 'off') : ?>
+                    <button type="submit" class="button" name="change" value="off"><?php esc_html_e('Switch off', 'modus-security'); ?></button>
+                <?php endif; ?>
+            </p>
+            <p class="description"><?php esc_html_e('Records every request that runs PHP on this site, including files that are not part of WordPress, and PHP errors. It notes the time, IP address, page address, response, browser and referring page, never form contents, cookies or passwords. The dashboard keeps the logs for 90 days. IP addresses are personal data, so mention this in the site\'s privacy policy. Images and cached pages do not run PHP, so they are not recorded.', 'modus-security'); ?></p>
+            <p class="description"><strong><?php esc_html_e('Switch this off before copying or moving the site to another server. The copy will not load otherwise.', 'modus-security'); ?></strong></p>
+        </form>
+        <?php
+    }
+
+    public static function save_recorder() {
+        check_admin_referer('modus_security_recorder');
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You cannot change this setting.', 'modus-security'), '', array('response' => 403));
+        }
+        $on     = isset($_POST['change']) && $_POST['change'] === 'on';
+        $result = $on ? Recorder::switch_on() : Recorder::switch_off();
+        Logger::log('recorder_' . ($on ? 'on' : 'off'), array('user_id' => get_current_user_id(), 'result' => is_wp_error($result) ? 'fail' : 'success'));
+        self::finish('recorder', $result === true, is_wp_error($result) ? $result->get_error_message() : ($on ? __('Switched on. It can take five minutes to start on some servers.', 'modus-security') : __('Switched off.', 'modus-security')));
     }
 
     private static function scan_section() {

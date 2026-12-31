@@ -160,6 +160,8 @@ class Logger {
             'hardening_off' => __('Hardening switched off', 'modus-security'),
             'remote_update' => __('Update from the dashboard', 'modus-security'),
             'file_scan'     => __('File scan', 'modus-security'),
+            'recorder_on'   => __('Access and error logs switched on', 'modus-security'),
+            'recorder_off'  => __('Access and error logs switched off', 'modus-security'),
         );
         return isset($labels[$event]) ? $labels[$event] : $event;
     }

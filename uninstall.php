@@ -7,7 +7,7 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 
 function modus_security_uninstall_site() {
     global $wpdb;
-    foreach (array('modus_security_settings', 'modus_security_db_version', 'modus_security_replaced', 'modus_security_log_imported', 'modus_security_hardening', 'modus_security_monitor_key', 'modus_security_monitor', 'modus_security_remote_time', 'modus_security_scan', 'modus_security_scan_state', 'modus_security_scan_table') as $option) {
+    foreach (array('modus_security_settings', 'modus_security_db_version', 'modus_security_replaced', 'modus_security_log_imported', 'modus_security_hardening', 'modus_security_monitor_key', 'modus_security_monitor', 'modus_security_remote_time', 'modus_security_scan', 'modus_security_scan_state', 'modus_security_scan_table', 'modus_security_recorder') as $option) {
         delete_option($option);
     }
     foreach (array('_transient_modus_security_', '_transient_timeout_modus_security_') as $prefix) {
@@ -21,6 +21,7 @@ function modus_security_uninstall_site() {
     wp_clear_scheduled_hook('modus_security_report_soon');
     wp_clear_scheduled_hook('modus_security_scan');
     wp_clear_scheduled_hook('modus_security_scan_step');
+    wp_clear_scheduled_hook('modus_security_send_logs');
 }
 
 if (is_multisite()) {
