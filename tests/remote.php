@@ -24,6 +24,10 @@ $ask  = function (array $fields, $message, $signing_key = null, $url = null) use
 $update = function ($type, $item, $signing_key = null) use ($ask) {
     return $ask(array('modus_update' => '', 'modus_type' => $type, 'modus_item' => $item), "update|%d|$type|$item", $signing_key);
 };
+// WordPress answers requests it does not know with 0 or nothing.
+$ignored = function ($answer) {
+    return $answer === '' || $answer === '0';
+};
 $version = function () use ($demo) {
     return get_plugin_data(WP_PLUGIN_DIR . '/' . $demo, false, false)['Version'];
 };
@@ -34,7 +38,7 @@ $ok('report says updates are possible', $report['blocked'] === '' && $report['en
 $items = array_column($report['plugins'], null, 'item');
 $ok('report names files and sources', $items['modus-security/modus-security.php']['elsewhere'] === true && $items['sucuri-scanner/sucuri.php']['elsewhere'] === false, $items);
 
-$ok('unsigned request ignored', $update('plugin', $demo, 'wps_wrong') === '0' && $version() === '1.0');
+$ok('unsigned request ignored', $ignored($update('plugin', $demo, 'wps_wrong')) && $version() === '1.0');
 $answer = $update('plugin', $demo);
 $ok('nothing installed unless WordPress offers it', $answer['error'] === 'not_offered' && $version() === '1.0', $answer);
 $answer = $update('plugin', 'missing/missing.php');
@@ -68,7 +72,7 @@ $ok('updates are in the security log', count($log) === 5, array_column($log, 'de
 
 $old = $time - 5;
 $response = wp_remote_post(Remote::endpoint(), array('body' => array('action' => Remote::AJAX_ACTION, 'modus_refresh' => (string) $old, 'modus_signature' => hash_hmac('sha256', "refresh|$old", hash('sha256', $key)))));
-$ok('used request refused', wp_remote_retrieve_body($response) === '0', wp_remote_retrieve_body($response));
+$ok('used request refused', $ignored(wp_remote_retrieve_body($response)), wp_remote_retrieve_body($response));
 $answer = $ask(array('modus_refresh' => ''), 'refresh|%d', null, home_url('/'));
 $ok('address used by 1.5.0 still works', $answer === array('ok' => true), $answer);
 
@@ -77,7 +81,7 @@ $answer = $update('plugin', $demo);
 $ok('can be switched off', $answer['error'] === 'off', $answer);
 delete_option('modus_security_settings');
 Monitor::disconnect();
-$ok('ignored once disconnected', $update('plugin', $demo) === '0');
+$ok('ignored once disconnected', $ignored($update('plugin', $demo)) && $version() === '1.1');
 
 echo $failed ? "$failed failed\n" : "all passed\n";
 exit($failed ? 1 : 0);
