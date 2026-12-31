@@ -236,6 +236,7 @@ class Recorder {
         }
         self::write(self::folder() . '/index.php', "<?php\n// Silence is golden.\n");
         self::write(self::folder() . '/.htaccess', "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n");
+        self::write(self::folder() . '/on', "on\n");
         $code = self::recorder_code($log);
         return (is_file(self::file()) && file_get_contents(self::file()) === $code) || self::write(self::file(), $code);
     }
@@ -249,6 +250,7 @@ class Recorder {
     }
 
     private static function stub() {
+        @unlink(self::folder() . '/on');
         if (is_file(self::file())) {
             self::write(self::file(), "<?php\n// The Modus Security recorder is switched off. This folder can be deleted ten minutes after that.\n");
         }

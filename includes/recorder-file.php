@@ -49,6 +49,11 @@ if (PHP_SAPI !== 'cli' && !defined('MODUS_RECORDER')) {
 
         register_shutdown_function(static function () use ($log, $start, $request, &$errors, &$reserve, $clean, $short, $note) {
             $reserve = null;
+            // PHP can keep running a remembered copy of this file after it is switched off.
+            clearstatcache();
+            if (!is_file(dirname($log) . '/on')) {
+                return;
+            }
             $status  = (int) http_response_code();
             $last    = error_get_last();
             if ($last && in_array($last['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR), true)) {

@@ -97,7 +97,7 @@ $plain = microtime(true) - $plain;
 
 $result = Recorder::switch_on();
 $ok('switches on', $result === true && Recorder::status()['state'] === 'on', $result);
-$ok('keeps what was in the file', strpos($content(), 'auto_prepend_file') !== false && substr($content(), -strlen((string) $before)) === (string) $before, $content());
+$ok('keeps what was in the file', strpos($content(), 'auto_prepend_file') !== false && substr($content(), strlen($content()) - strlen((string) $before)) === (string) $before, $content());
 $ok('no test folders left', !$leftovers(), $leftovers());
 $ok('sent every five minutes', wp_get_schedule(Recorder::CRON_HOOK) === 'modus_security_five');
 $settle();
