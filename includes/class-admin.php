@@ -186,7 +186,7 @@ class Admin {
                     <button type="submit" class="button" name="change" value="connect"><?php esc_html_e('Connect', 'modus-security'); ?></button>
                 </p>
             <?php endif; ?>
-            <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress and PHP versions, its plugins and themes, and any updates waiting. The dashboard cannot change anything on this site.', 'modus-security'); ?></p>
+            <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress and PHP versions, its plugins and themes, and any updates waiting. The dashboard can ask for a report early, but it cannot change anything on this site.', 'modus-security'); ?></p>
         </form>
         <?php
     }

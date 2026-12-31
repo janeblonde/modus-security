@@ -51,7 +51,7 @@ A connected site reports every hour, and within a few minutes of a security even
 - which Modus Security features are on
 - WordPress and PHP versions, installed plugins and themes, and any updates waiting
 
-Reports go one way over HTTPS. The dashboard cannot log in to the site or change anything on it. Disconnect at any time on the same page.
+Reports go over HTTPS. The Refresh button in the dashboard asks the site to report straight away, and each request is signed. That is all the dashboard can ask: it cannot log in to the site or change anything on it. Disconnect at any time on the same page.
 
 ## Locked out?
 

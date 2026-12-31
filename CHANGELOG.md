@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- The WP Sitters dashboard can ask a connected site to report straight away. Each request is signed, and it cannot change anything on the site.
+
 ## 1.4.0
 
 - Dashboard reports list every installed theme and must-use plugin, and whether each plugin and theme is active.

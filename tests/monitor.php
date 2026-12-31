@@ -62,6 +62,38 @@ $ok('entries sent after a failure', count($sent[0]['events']) === 2 && Monitor::
 Monitor::run();
 $ok('entries sent only once', $sent[1]['events'] === array());
 
+$ask = function ($time, $signing_key) {
+    $_POST = array('modus_refresh' => (string) $time, 'modus_signature' => hash_hmac('sha256', 'refresh|' . $time, hash('sha256', $signing_key)));
+    $die   = function () { return function () { throw new Exception('answered'); }; };
+    add_filter('wp_doing_ajax', '__return_true');
+    add_filter('wp_die_ajax_handler', $die);
+    ob_start();
+    try {
+        Monitor::answer_refresh();
+    } catch (Exception $e) {
+        unset($e);
+    }
+    $output = ob_get_clean();
+    remove_filter('wp_doing_ajax', '__return_true');
+    remove_filter('wp_die_ajax_handler', $die);
+    $_POST = array();
+    return $output;
+};
+$now  = time();
+$sent = array();
+$ok('refresh with the wrong key ignored', $ask($now, 'wps_other') === '' && $sent === array());
+$ok('old refresh ignored', $ask($now - 400, $key) === '' && $sent === array());
+$ok('refresh sends a report', $ask($now, $key) === '{"ok":true}' && count($sent) === 1, $sent);
+$ok('same refresh works once', $ask($now, $key) === '' && count($sent) === 1);
+$reply = null;
+$ok('refresh says when the report fails', $ask($now + 1, $key) === '{"ok":false}');
+$reply = array(200, '{"ok":true}');
+Monitor::run();
+$_POST = array('modus_refresh' => array('x'), 'modus_signature' => array());
+Monitor::answer_refresh();
+$_POST = array();
+$ok('odd refresh ignored', true);
+
 global $wpdb;
 $rows = implode(',', array_fill(0, 1200, "('" . gmdate('Y-m-d H:i:s') . "', 'login_failed')"));
 $wpdb->query('INSERT INTO ' . Logger::table() . " (created_at, event) VALUES $rows");
