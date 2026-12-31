@@ -66,7 +66,7 @@ A connected site reports every hour, and within a few minutes of a security even
 - the security log, including usernames and IP addresses
 - which Modus Security features are on
 - WordPress and PHP versions, installed plugins and themes, and any updates waiting
-- the results of the file scan: file names, reasons and fingerprints, but never file contents
+- the results of the file scan: file names, reasons and fingerprints. If you choose "View code" in the dashboard, the site also sends the code of that one file. Only files the scan reported can be viewed, never wp-config.php, and the dashboard does not keep the code
 
 Reports go over HTTPS. The dashboard can ask the site for three things, and each request is signed:
 

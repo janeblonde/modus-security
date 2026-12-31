@@ -204,7 +204,7 @@ class Admin {
                     <button type="submit" class="button" name="change" value="connect"><?php esc_html_e('Connect', 'modus-security'); ?></button>
                 </p>
             <?php endif; ?>
-            <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress and PHP versions, its plugins and themes, any updates waiting, and the names of files the file scan found. File contents are never sent. The dashboard can ask for a report or a file scan early. It can also install updates that WordPress offers here, unless you switch that off above. It cannot change anything else.', 'modus-security'); ?></p>
+            <p class="description"><?php esc_html_e('Once connected, the site sends its security log (including usernames and IP addresses), its settings on this page, its WordPress and PHP versions, its plugins and themes, any updates waiting, and the names of files the file scan found. The dashboard can ask for a report or a file scan early, and for the code of a file that the scan found, but no other file. It can also install updates that WordPress offers here, unless you switch that off above. It cannot change anything else.', 'modus-security'); ?></p>
         </form>
         <?php
     }

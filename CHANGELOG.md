@@ -1,7 +1,9 @@
 # Changelog
 
-## 1.8.1
+## 1.9.0
 
+- The dashboard can show the code of a file that the scan reported, so that you can check a file you don't recognise. It can't ask for any other file, or for wp-config.php.
+- Must-use plugins that don't say what they are, and unknown PHP files beside WordPress, now count as suspicious until someone has checked them.
 - The file scan finds code that steals passwords at login, code that saves what a visitor sends and then runs it, and disguised server commands. The first two were found on a real hacked site.
 
 ## 1.8.0

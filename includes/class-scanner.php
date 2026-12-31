@@ -7,8 +7,8 @@ if (!defined('ABSPATH')) {
 
 /**
  * Looks for signs of a hack in the site's files, daily and when asked. It only
- * reads: it never changes or deletes a file, and file contents never leave the
- * site.
+ * reads: it never changes or deletes a file, and only the code of a file it
+ * reports can be asked for, by the dashboard.
  *
  * - WordPress itself and plugins from WordPress.org are compared with the
  *   fingerprints WordPress.org publishes.
@@ -28,6 +28,7 @@ class Scanner {
     const STEP_HOOK    = 'modus_security_scan_step';
     const LOCK         = 'modus_security_scan';
     const STEP_SECONDS = 20;
+    const VIEW_SIZE    = 200000;
     const MAX_FOUND    = 200;
     const MAX_READ     = 1048576;
     const ADDED_DAYS   = 30;
@@ -87,7 +88,7 @@ class Scanner {
         return is_array(get_option(self::OPTION_STATE));
     }
 
-    /** What the dashboard is told. Names and reasons only. */
+    /** What the dashboard is told. Names and reasons only. It can ask for the code of one of these files with view(). */
     public static function summary() {
         if (!self::is_on()) {
             return array('on' => false);
@@ -480,7 +481,7 @@ class Scanner {
 
     /** Files at least this serious point to a hack. The rest may have an ordinary reason. */
     public static function is_serious(array $item) {
-        return $item['reason'] !== '' || in_array($item['kind'], array('core_changed', 'core_extra', 'plugin_changed', 'uploads_php'), true);
+        return $item['reason'] !== '' || in_array($item['kind'], array('core_changed', 'core_extra', 'plugin_changed', 'uploads_php', 'root_extra', 'unnamed'), true);
     }
 
     private static function finish(array $state) {
@@ -598,6 +599,30 @@ class Scanner {
     }
 
     /** The name to show: from the WordPress folder if the file is inside it. */
+    /**
+     * The code of a file that the last scan reported, so that someone can check it from the dashboard.
+     * No other file can be asked for.
+     *
+     * @return array|\WP_Error code (base64, because a firewall may stop a page that quotes an attack), size and hash.
+     */
+    public static function view($shown) {
+        if (!self::is_on() || !in_array($shown, array_column(self::results()['found'], 'path'), true)) {
+            return new \WP_Error('not_reported', 'not_reported');
+        }
+        foreach (array(wp_normalize_path(ABSPATH) . $shown, dirname(wp_normalize_path(WP_CONTENT_DIR)) . '/' . $shown, $shown) as $path) {
+            if (!is_file($path)) {
+                continue;
+            }
+            // This one holds the database password.
+            if (basename((string) realpath($path)) === 'wp-config.php') {
+                return new \WP_Error('private', 'private');
+            }
+            $code = @file_get_contents($path, false, null, 0, self::VIEW_SIZE);
+            return $code === false ? new \WP_Error('unreadable', 'unreadable') : array('code' => base64_encode($code), 'size' => (int) filesize($path), 'hash' => (string) md5_file($path));
+        }
+        return new \WP_Error('gone', 'gone');
+    }
+
     private static function display($path) {
         $root = wp_normalize_path(ABSPATH);
         if (strpos($path, $root) === 0) {

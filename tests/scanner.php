@@ -128,6 +128,18 @@ $ask = function ($signing_key, $time) {
     wp_cache_flush();
     return json_decode(wp_remote_retrieve_body($response), true);
 };
+$view = function ($signing_key, $time, $path) {
+    $response = wp_remote_post(Remote::endpoint(), array('timeout' => 60, 'body' => array('action' => Remote::AJAX_ACTION, 'modus_view' => (string) $time, 'modus_item' => $path, 'modus_signature' => hash_hmac('sha256', "view|$time|$path", hash('sha256', $signing_key)))));
+    return json_decode(wp_remote_retrieve_body($response), true);
+};
+$runner = $view($key, time() - 60, 'wp-content/runner.php');
+$ok('dashboard can see the code of a reported file', $runner['ok'] === true && base64_decode($runner['code']) === file_get_contents(WP_CONTENT_DIR . '/runner.php') && $runner['hash'] === md5_file(WP_CONTENT_DIR . '/runner.php'), $runner);
+$ok('but no other file', $view($key, time() - 59, 'wp-load.php/../wp-config.php') === array('ok' => false, 'error' => 'not_reported') && $view($key, time() - 58, 'wp-config.php')['ok'] === false && $view($key, time() - 57, 'wp-settings.php')['ok'] === false);
+$ok('unsigned view ignored', !is_array($view('wps_wrong', time() - 56, 'wp-content/runner.php')));
+$results = get_option(Scanner::OPTION);
+update_option(Scanner::OPTION, array('found' => array(array('kind' => 'changed', 'path' => 'wp-config.php', 'reason' => '', 'hash' => '', 'time' => 0), array('kind' => 'new', 'path' => 'wp-content/gone.php', 'reason' => '', 'hash' => '', 'time' => 0))) + $results, false);
+$ok('wp-config.php is never shown', $view($key, time() - 55, 'wp-config.php') === array('ok' => false, 'error' => 'private') && $view($key, time() - 54, 'wp-content/gone.php')['error'] === 'gone');
+update_option(Scanner::OPTION, $results, false);
 $ok('unsigned scan request ignored', !is_array($ask('wps_wrong', time() - 30)));
 $before = Scanner::results()['time'];
 sleep(1);
