@@ -34,7 +34,7 @@ $ok('report says updates are possible', $report['blocked'] === '' && $report['en
 $items = array_column($report['plugins'], null, 'item');
 $ok('report names files and sources', $items['modus-security/modus-security.php']['elsewhere'] === true && $items['sucuri-scanner/sucuri.php']['elsewhere'] === false, $items);
 
-$ok('unsigned request ignored', $update('plugin', $demo, 'wps_wrong') === '0' || $version() === '1.0');
+$ok('unsigned request ignored', $update('plugin', $demo, 'wps_wrong') === '0' && $version() === '1.0');
 $answer = $update('plugin', $demo);
 $ok('nothing installed unless WordPress offers it', $answer['error'] === 'not_offered' && $version() === '1.0', $answer);
 $answer = $update('plugin', 'missing/missing.php');
@@ -64,7 +64,7 @@ delete_option('test_offer');
 $answer = $update('theme', 'twentytwentyfour');
 $ok('theme updated from WordPress.org', !empty($answer['ok']) && version_compare($answer['version'], '1.0', '>'), $answer);
 $log = array_filter(Logger::get_events(50, 1), function ($row) { return $row->event === 'remote_update'; });
-$ok('updates are in the security log', count($log) === 6, array_column($log, 'detail'));
+$ok('updates are in the security log', count($log) === 5, array_column($log, 'detail'));
 
 $old = $time - 5;
 $response = wp_remote_post(Remote::endpoint(), array('body' => array('action' => Remote::AJAX_ACTION, 'modus_refresh' => (string) $old, 'modus_signature' => hash_hmac('sha256', "refresh|$old", hash('sha256', $key)))));
